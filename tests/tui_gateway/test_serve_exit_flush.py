@@ -317,20 +317,22 @@ def test_sigterm_clears_own_backend_heartbeat_row_before_flush_and_chain(
     signal's business; the refresher must be stopped so a late tick cannot re-upsert ours."""
     import threading
 
-    from hermes_state import SessionDB
+    from tests.gateway.fixtures.storage_handles import storage_handle
     from tests.waiting import wait_until
 
-    db = SessionDB(tmp_path / "state.db")
+    # A real storage handle on a temp home — the seam the reaper's verbs ride in this tree
+    # (storage handle .maintenance), not the deprecated SessionDB facade.
+    db = storage_handle(tmp_path)
     now = time.time()
     for backend_id, pid in (("sig-clear-A", 4242), ("sig-clear-other", 4243)):
-        db.register_backend_heartbeat(
+        db.maintenance.register_backend_heartbeat(
             backend_id=backend_id, pid=pid, started_at=now - 300.0,
             last_heartbeat=now - 5.0, profile="default", host="test-host")
 
     seen: dict[str, list] = {}
 
     def _stub_flush(budget_s=None):
-        seen["at_flush"] = db.list_backend_heartbeats()
+        seen["at_flush"] = db.maintenance.list_backend_heartbeats()
         return 0
 
     stop_event = threading.Event()
@@ -342,7 +344,7 @@ def test_sigterm_clears_own_backend_heartbeat_row_before_flush_and_chain(
     chained: dict[str, object] = {}
 
     def _prev(signum, frame):
-        chained["at_chain"] = db.list_backend_heartbeats()
+        chained["at_chain"] = db.maintenance.list_backend_heartbeats()
         chained["called"] = True
 
     prev = {signal.SIGTERM: signal.signal(signal.SIGTERM, _prev)}
@@ -356,19 +358,18 @@ def test_sigterm_clears_own_backend_heartbeat_row_before_flush_and_chain(
     # Row gone BEFORE the flush and BEFORE the chain — receipt-time, not exit-time.
     assert [r["backend_id"] for r in seen["at_flush"]] == ["sig-clear-other"]
     assert [r["backend_id"] for r in chained["at_chain"]] == ["sig-clear-other"]
-    assert [r["backend_id"] for r in db.list_backend_heartbeats()] == ["sig-clear-other"]
+    assert [r["backend_id"] for r in db.maintenance.list_backend_heartbeats()] == ["sig-clear-other"]
     assert stop_event.is_set(), "signal receipt must stop the heartbeat refresher"
-    db.close()
 
 
 def test_ignored_sigint_does_not_clear_own_backend_heartbeat_row(tmp_path, monkeypatch):
     """The SIG_IGN-inherit early return is load-bearing for heartbeats too: an inherited ignore
     (`cmd &` from a non-interactive shell) means the process keeps running — clearing its own
     row at that signal would fake the gateway's death while it stays up."""
-    from hermes_state import SessionDB
+    from tests.gateway.fixtures.storage_handles import storage_handle
 
-    db = SessionDB(tmp_path / "state.db")
-    db.register_backend_heartbeat(
+    db = storage_handle(tmp_path)
+    db.maintenance.register_backend_heartbeat(
         backend_id="sig-ign-A", pid=4242, started_at=1.0,
         last_heartbeat=time.time(), profile="default", host="test-host")
     ran = {"flush": False}
@@ -388,8 +389,7 @@ def test_ignored_sigint_does_not_clear_own_backend_heartbeat_row(tmp_path, monke
         server._exit_flush_prev_handlers.update(saved)
 
     assert ran["flush"] is False
-    assert [r["backend_id"] for r in db.list_backend_heartbeats()] == ["sig-ign-A"]
-    db.close()
+    assert [r["backend_id"] for r in db.maintenance.list_backend_heartbeats()] == ["sig-ign-A"]
 
 
 def test_heartbeat_clear_failure_does_not_block_flush_or_chain(monkeypatch):

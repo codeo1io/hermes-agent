@@ -464,3 +464,55 @@ class TestHeartbeatReclaimWiring:
         # Tick: the refresher thread survives the raising reclaim and keeps refreshing — a
         # dead thread would also stop this process's own heartbeat, the opposite of the fix.
         assert refreshes["n"] >= 3
+
+
+def test_process_create_time_epoch_domain_contract():
+    """The heartbeat pid-reuse fence compares ``started_at`` (wall clock, stamped by
+    ``_gateway_started_at`` = ``time.time()``) against the pid's create time, so the epoch-domain
+    probe must return seconds comparable with ``time.time()`` on EVERY platform.
+
+    On macOS ``process_birth`` returns the RAW kinfo start — unadjusted epoch seconds (the
+    #140580 identity fix), NOT since-boot: psutil's ``create_time(monotonic=True)`` merely
+    skips the import-time-reference adjustment. A ``boot_time() + raw`` reconstruction
+    double-counts the epoch (rm-104/F-A) and would push the fence's birth ~2x-epoch high; this
+    contract pins the epoch domain on every platform.
+    """
+    import subprocess
+    import time
+
+    from hermes_cli.process_identity import _process_create_time_epoch
+
+    child = subprocess.Popen(["sleep", "60"])
+    try:
+        create = _process_create_time_epoch(child.pid)
+        assert create is not None, "test setup: psutil must see the child's birth"
+        assert abs(create - time.time()) < 86400.0, (
+            f"create time {create!r} is not in the wall-clock (epoch) domain "
+            "the heartbeat fence compares against"
+        )
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.platforms("posix")
+def test_refresher_cannot_resurrect_own_row_after_clear(db, monkeypatch):
+    """rm-096 / D6: after the exit path cleared this backend's heartbeat row, a straggler
+    refresher tick (one that passed the stop-event check before the signal) must not
+    re-register it — the row must stay gone until the next boot's reclaim pass.
+    """
+    from tui_gateway import server
+
+    monkeypatch.setattr(server, "_get_db", lambda: db)
+    monkeypatch.setattr(server, "_backend_id_for_this_process", lambda: "reaper-resurrect")
+    monkeypatch.setattr(server, "_own_row_cleared", False, raising=False)
+
+    server._refresh_backend_heartbeat()
+    assert [r["backend_id"] for r in db.maintenance.list_backend_heartbeats()] == ["reaper-resurrect"]
+
+    server._clear_own_backend_heartbeat()  # the exit/atexit clear path
+
+    server._refresh_backend_heartbeat()  # a straggler tick racing the shutdown
+    assert db.maintenance.list_backend_heartbeats() == [], (
+        "a refresher tick re-registered this backend's row after it was cleared"
+    )

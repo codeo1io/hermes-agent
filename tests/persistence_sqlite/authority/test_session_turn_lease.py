@@ -585,7 +585,9 @@ def test_turn_lease_revives_expired_row_still_owned_by_writer(store):
 
 def test_turn_lease_acquisition_sweeps_long_expired_rows_of_other_conversations(store):
     """A holder that died without releasing leaves its row behind; the next acquisition anywhere
-    removes rows expired past the grace, and keeps recent expiries their live owner may renew."""
+    removes rows expired past the grace (1h since the operational-verifier remediation — the old
+    24h bound let unattributable residue FAIL the contract for a day), and keeps recent expiries
+    their live owner may renew."""
     db, lease = store.holder(), store.coordination
     for sid in ("abandoned", "recent", "within-grace", "fresh"):
         create_session(db, sid, "test")
@@ -594,9 +596,9 @@ def test_turn_lease_acquisition_sweeps_long_expired_rows_of_other_conversations(
         raw.executemany(
             "INSERT INTO session_turn_leases (conversation_id, holder, acquired_at, expires_at) "
             "VALUES (?, ?, ?, ?)",
-            [("abandoned", "pid=1:turn=crashed", time.time() - 86400 - 120, time.time() - 86400 - 60),
+            [("abandoned", "pid=1:turn=crashed", time.time() - 3600 - 120, time.time() - 3600 - 60),
              ("recent", f"pid={os.getpid()}:turn=starved", time.time() - 60, time.time() - 10),
-             ("within-grace", "pid=1:turn=suspended", time.time() - 86400, time.time() - 86400 + 60)])
+             ("within-grace", "pid=1:turn=suspended", time.time() - 3600 + 120, time.time() - 3600 + 180)])
 
     assert lease.try_acquire_turn_lease(session_id="fresh", holder=f"pid={os.getpid()}:turn=next", ttl_seconds=5)
 
@@ -841,3 +843,95 @@ def test_sweep_on_empty_store_is_zero_and_idempotent(store):
     """Two consecutive sweeps on a quiescent store both report zero removed."""
     assert store.coordination.sweep_expired_turn_leases() == 0
     assert store.coordination.sweep_expired_turn_leases() == 0
+
+
+def test_sweep_retires_same_process_orphan_via_registry_predicate(store, monkeypatch: pytest.MonkeyPatch):
+    """The 2026-11-17/20 incident shape (finding 34ce45cd2093): an expired row whose holder
+    names a LIVE process — a dead or wedged turn THREAD inside it — is retired by the sweep's
+    ``extra_dead_holder`` predicate (the client's same-process live-holder registry), not left
+    to the TTL backstop. Red before the predicate threading: the row survived the sweep."""
+    ours = _pin_local_pidns(monkeypatch)
+    from process_identity import holder_namespace_token
+    store.ready()
+    now = time.time()
+    raw = sqlite3.connect(store.store_path)
+    live_pid_holder = f"pid={os.getpid()}:pidns={ours}:turn=dead-thread"
+    sibling_holder = f"pid={os.getpid()}:pidns={ours}:turn=other-thread"  # alive, predicate-judged-False
+    _seed_turn_leases(raw, [
+        ("orphaned", live_pid_holder, now - 60, now - 10),
+        ("other-live", sibling_holder, now - 60, now - 10)])
+
+    removed = store.coordination.sweep_expired_turn_leases(
+        extra_dead_holder=lambda holder: holder == live_pid_holder)
+
+    assert removed == 1
+    kept = raw.execute("SELECT conversation_id FROM session_turn_leases").fetchall()
+    raw.close()
+    assert kept == [("other-live",)]  # a holder the predicate does not judge survives
+    assert holder_namespace_token  # the pidns stamp grammar exists (import sanity)
+
+
+def test_sweep_spares_live_registered_holder_within_grace(store, monkeypatch: pytest.MonkeyPatch):
+    """The predicate's guardrail: an expired row the predicate does NOT judge orphaned
+    (here: a fake predicate that judges nothing) survives the within-grace sweep — only the
+    backstop may take it, and steal-on-acquire still reclaims the row for a real contender."""
+    _pin_local_pidns(monkeypatch)
+    store.ready()
+    now = time.time()
+    raw = sqlite3.connect(store.store_path)
+    holder = f"pid={os.getpid()}:pidns=842341:turn=still-running"
+    _seed_turn_leases(raw, [("alive", holder, now - 60, now - 10)])
+
+    removed = store.coordination.sweep_expired_turn_leases(extra_dead_holder=lambda holder: False)
+
+    assert removed == 0
+    assert raw.execute("SELECT COUNT(*) FROM session_turn_leases").fetchone()[0] == 1
+    raw.close()
+    # ...but steal-on-acquire still reclaims it (the guardrail the claim path keeps).
+    assert store.coordination.try_acquire_turn_lease(
+        session_id="alive", holder=holder, ttl_seconds=5)
+
+
+def test_sweep_backstop_takes_unattributable_residue_at_one_hour(store, monkeypatch: pytest.MonkeyPatch):
+    """The backstop bound: residue no rule can attribute (recycled pid, foreign pidns,
+    registry-less process) goes when it ages past the sweep grace — 1h since this change, not
+    the 24h the expired-lease incidents rode while the verifier FAILED every scan."""
+    from process_identity import holder_namespace_token
+    _pin_local_pidns(monkeypatch)
+    store.ready()
+    now = time.time()
+    raw = sqlite3.connect(store.store_path)
+    holder = "pid=999999999:pidns=0:turn=unattributable"
+    assert holder_namespace_token() != ":pidns=0"  # genuinely unattributable on this host
+    _seed_turn_leases(raw, [("residue", holder, now - 60, now - 10)])
+
+    # Freshly expired: the real grace spares it (the row may still be revived by its holder).
+    assert store.coordination.sweep_expired_turn_leases() == 0
+    # Past the (1h) grace: it goes whatever the holder.
+    with raw:
+        raw.execute("UPDATE session_turn_leases SET expires_at = ?", (now - 7200.0,))
+    assert store.coordination.sweep_expired_turn_leases() == 1
+
+
+def test_sweep_d2_one_call_retires_this_process_unregistered_row(store, monkeypatch: pytest.MonkeyPatch):
+    """D2, the retire-window contract (finding 34ce45cd2093): with the REAL registry predicate
+    and an in-process UNREGISTERED lease row (today's incident shape — expired, holder names
+    this pid, nothing registered), ONE sweep call retires it. No backstop wait, no second
+    call. The gateway maintenance tick runs every 60s, so the row is gone within one tick and
+    the probe's ~180s-freshness window flips to PASS within one observation cycle — asserted
+    per-call here, never wall-clock (tick cadence under load is not a test subject)."""
+    from agent.turn_facade_lease import turn_lease_holder_is_orphaned
+    store.ready()
+    now = time.time()
+    raw = sqlite3.connect(store.store_path)
+    holder = f"pid={os.getpid()}:turn=unregistered-orphan"
+    assert turn_lease_holder_is_orphaned(holder), (
+        "test setup: the REAL predicate must judge the unregistered same-process holder")
+    _seed_turn_leases(raw, [("incident", holder, now - 60, now - 10)])
+
+    removed = store.coordination.sweep_expired_turn_leases(
+        extra_dead_holder=turn_lease_holder_is_orphaned)
+
+    assert removed == 1
+    assert raw.execute("SELECT COUNT(*) FROM session_turn_leases").fetchone()[0] == 0
+    raw.close()

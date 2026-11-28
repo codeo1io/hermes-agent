@@ -70,3 +70,30 @@ def test_empty_and_unknown_ids_are_noops(backend, scope_a):
         {"default@test-host:999:zzzz": 100.0}) == []
     rows = store_a.maintenance.list_backend_heartbeats()
     assert [row["backend_id"] for row in rows] == ["default@test-host:111:aaaa"]
+
+
+def test_patience_s_kwarg_is_accepted_and_omission_still_writes(backend, scope_a):
+    """The reaper's call sites bound the writes' lock wait (audit P1): the signal-receipt clear
+    passes near-zero ``patience_s`` so a contended state.db fails fast instead of delaying the
+    exit flush, and the reclaim pass's bulk delete passes a modest bound instead of waiting out
+    the store's ~20s default at boot. The verbs must accept the kwarg and still remove the own
+    row / snapshot-stale rows; omitting it keeps the store default."""
+    store_a = backend.open(scope_a)
+    _plant(store_a, "default@test-host:111:aaaa", last_heartbeat=100.0)
+    _plant(store_a, "default@test-host:222:bbbb", last_heartbeat=100.0)
+
+    # Explicit bound: the bounded clear removes the own row; the bounded drop takes the stale
+    # snapshot rows exactly as the unbounded call would.
+    assert store_a.maintenance.clear_backend_heartbeat(
+        "default@test-host:111:aaaa", patience_s=0.05) is True
+    assert store_a.maintenance.clear_backend_heartbeat(
+        "default@test-host:111:aaaa", patience_s=0.05) is False  # already gone
+    removed = store_a.maintenance.drop_backend_heartbeats(
+        {"default@test-host:222:bbbb": 100.0}, patience_s=5.0)
+    assert removed == ["default@test-host:222:bbbb"]
+    assert store_a.maintenance.list_backend_heartbeats() == []
+
+    # Default path (kwarg omitted) still writes: plant + clear + drop with no patience at all.
+    _plant(store_a, "default@test-host:333:cccc", last_heartbeat=100.0)
+    assert store_a.maintenance.clear_backend_heartbeat("default@test-host:333:cccc") is True
+    assert store_a.maintenance.list_backend_heartbeats() == []

@@ -74,7 +74,12 @@ __all__ = [
 ]
 
 #: A turn-lease row expired longer than this is swept by the next acquisition.
-TURN_LEASE_SWEEP_GRACE_SECONDS = 86400.0
+# 1h, not 24h: the grace is also the longest a still-live suspended holder can go unrefreshed
+# and still revive, and residue that no rule can attribute (recycled pid, foreign pidns,
+# registry-less process) otherwise FAILED the operational verifier for a day (finding
+# 34ce45cd2093). Same-process turn-thread orphans don't wait for this at all — they ride the
+# caller's registry predicate (one sweep).
+TURN_LEASE_SWEEP_GRACE_SECONDS = 3600.0
 
 #: Delivery claims a completion may spend before it converges to ``dropped``.
 DELEGATION_MAX_DELIVERY_ATTEMPTS = 8
