@@ -346,3 +346,64 @@ f02ba87b8cea274117a91842f95c3a3c185dffd2:tests/agent/test_fork_memory_under_chec
 # doc curl examples). Upstream commits (9d6f94f6 etc., Nov 7) regenerated commitSha
 # fingerprints for touched files, so the 2026-11-11 entries no longer match. Re-pinned
 # below, same ':***' convention as #562/#581 (commitSha:path:rule:***).
+
+# 2026-11-28: upstream v0.23.2/#585 + v0.23.3/#587 adoptions + line-shift churn — 54 synthetic
+# findings (test fixtures, redaction vectors, dummy PEMs, doc curl placeholders); fingerprint
+# lines carry SARIF startLine values from the 2026-11-28 scan at c3837075229 (run 46143019841,
+# gitleaks 8.30.1 + fleet config); per-finding triage: content spot-checked at each fingerprint
+# commit, provenance verified upstream (all 34 introducing commits are ancestors of the
+# v0.23.3 tag caafe5389ae or the two adoption squashes).
+037b8da607f20ba0db26e464065dad413c9af30d:tests/agent/test_redact_db_client_env.py:generic-api-key:13
+1a11d23997cf99bff521b0fca628570ef7a485c1:tests/agent/test_notification_turn_empty_reply.py:generic-api-key:61
+2acedb0bf8f3d1bb81c1f7b1a150697e0502cc40:tests/agent/test_redact_sendgrid.py:generic-api-key:8
+32a636bc8d2689516cfc831033ea28dda2eb2ac4:tests/agent/test_prepared_compaction.py:generic-api-key:433
+439a19f96264526bdb3eee3b8900b58244232bb9:tests/gateway/test_discord_connect.py:discord-client-secret:1004
+466e583b0648704e147b67353ff82e0814f841eb:tests/agent/test_redact.py:generic-api-key:647
+4a18279c6255b2ebf802e8aa57b48b38f299e26c:tests/hermes_cli/test_auth_registry_profile_rows.py:generic-api-key:80
+4bad946325b4865642fc6d5c8486a35bf83eaca8:tests/agent/test_redact.py:github-pat:316
+4bad946325b4865642fc6d5c8486a35bf83eaca8:tests/agent/test_redact.py:github-pat:320
+4bad946325b4865642fc6d5c8486a35bf83eaca8:tests/agent/test_redact.py:github-pat:324
+4e89a6d585bd60dc1f3827aa36faeae503aeb707:website/docs/user-guide/messaging/mattermost.md:curl-auth-header:111
+4e89a6d585bd60dc1f3827aa36faeae503aeb707:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/messaging/mattermost.md:curl-auth-header:111
+5eb9cfb73127a22bbc5132897037497740fad6e2:tests/agent/test_redact_kv_connstr.py:generic-api-key:11
+614fddb694bb27e0dfb281a26c3043f9c6b48017:tests/agent/test_turn_budget_durable_rows.py:generic-api-key:49
+6600bde0d9649fa058334d9bd0f7c91a41b59677:tests/hermes_cli/test_plugin_redact_text.py:generic-api-key:31
+6c5490f43d334f844f0b751a7fa8cbdc6b6237b7:tests/tools/test_hosted_host_disclosure.py:generic-api-key:61
+7247bd02f9a92c0caefa5ed9ba20d41902621a7c:tests/contracts/workers/test_worker_executions_contract.py:generic-api-key:163
+78b464d2eec68d9e13c19526285749a5614b137a:tests/agent/test_bedrock_ultrafast.py:generic-api-key:168
+796431255ba25e720c48a6c138ec2ce0a026003c:tests/agent/test_redact_webhooks.py:generic-api-key:132
+7fc0c8726af0beb783a3c789358f0a32afb94fec:tests/agent/test_aux_accounting_pricing.py:generic-api-key:150
+88319a6a677dbde79ed95c2620338e43e72cb779:tests/agent/test_replayed_reasoning_pricing.py:generic-api-key:67
+895a23f6e20f6d1f37c460c0eeaa2bb952fca03a:tests/agent/test_aux_accounting_pricing.py:generic-api-key:150
+895a23f6e20f6d1f37c460c0eeaa2bb952fca03a:tests/agent/test_route_change_offload.py:generic-api-key:42
+895a23f6e20f6d1f37c460c0eeaa2bb952fca03a:tests/contracts/workers/test_worker_executions_contract.py:generic-api-key:163
+9156c854e368460716167a1529217a8bd93a93da:tests/gateway/test_service_tier_follow_profile.py:generic-api-key:33
+9156c854e368460716167a1529217a8bd93a93da:tests/gateway/test_service_tier_follow_profile.py:generic-api-key:75
+94bd0837121a69d8ad17dd534fa275332b681ad6:website/docs/user-guide/messaging/mattermost.md:curl-auth-header:112
+94bd0837121a69d8ad17dd534fa275332b681ad6:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/messaging/mattermost.md:curl-auth-header:112
+99507568f484d56aff3297fcad137bca02a9a864:tests/agent/test_redact.py:github-app-private-key:1765
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_bedrock_ultrafast.py:generic-api-key:170
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_notification_turn_empty_reply.py:generic-api-key:69
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_redact.py:grafana-cloud-api-token:125
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_redact_sendgrid.py:generic-api-key:8
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_redact_webhooks.py:generic-api-key:132
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_redact_webhooks.py:generic-api-key:55
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_replayed_reasoning_pricing.py:generic-api-key:67
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/agent/test_turn_result_memory_fence.py:generic-api-key:32
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/gateway/test_chat_egress_phone_opt_in.py:github-app-private-key:23
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/gateway/test_discord_connect_username_access.py:discord-client-secret:40
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/gateway/test_stream_consumer_secret_holdback.py:github-app-private-key:26
+9b7432410be1fcacf64edc5d6ea69e24b5f35d13:tests/tools/test_hosted_host_disclosure.py:generic-api-key:61
+9d6f94f682214dfcd607797b2ccf9feadcea0585:tests/tui_gateway/test_vault_preview_fill.py:generic-api-key:149
+9d6f94f682214dfcd607797b2ccf9feadcea0585:tests/tui_gateway/test_vault_preview_fill.py:generic-api-key:166
+ae7981533e2a7c8e50c71298c060d2824edfa14f:tests/agent/test_nous_transient_401_interrupt.py:generic-api-key:23
+b23637f59492e25fdee5e6ba48b57ac11bbb3ad5:tests/agent/test_redact.py:grafana-cloud-api-token:125
+b83fa4ace93f4d8802e9836d44c906d9f7ce42ba:tests/agent/test_route_change_offload.py:generic-api-key:39
+bef0aec8dc73e805a5f463591c1cb13302f601f2:tests/agent/test_redact_webhooks.py:generic-api-key:54
+c2d3800ef7d2a3a3ee041546ff436430539271d3:tests/gateway/test_discord_connect_username_access.py:discord-client-secret:35
+c6f6de65b4752958e3f30c2516c3e1b7bff7bfa4:tests/agent/test_turn_result_memory_fence.py:generic-api-key:32
+ea751e5c8108e5572b754598f1515eadedc0e227:tests/agent/test_stream_stale_abandon.py:generic-api-key:179
+ea751e5c8108e5572b754598f1515eadedc0e227:tests/agent/test_stream_stale_abandon.py:generic-api-key:31
+ec460b1e5ac2d2f62490e405889dfcab81f53250:tests/gateway/test_chat_egress_phone_opt_in.py:github-app-private-key:23
+efcf4e1beecef4445a24e2c59db96dca88b361ba:tests/gateway/test_stream_consumer_secret_holdback.py:github-app-private-key:26
+f02ba87b8cea274117a91842f95c3a3c185dffd2:tests/agent/test_fork_memory_under_checkpoint_gate.py:generic-api-key:166
