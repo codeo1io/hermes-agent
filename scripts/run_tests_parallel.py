@@ -76,7 +76,7 @@ try:  # scripts dir is sys.path[0] when run as a script; tests copy this file al
         _cgroup_chain_limits,
         _derive_default_workers,
         _env_workers_override,
-        _bounded_requested_jobs as _bounded_requested_jobs,
+        _bounded_requested_jobs,
         _parse_bounded_args,
     )
 except ImportError:  # anchor to this file's own directory instead
@@ -87,7 +87,7 @@ except ImportError:  # anchor to this file's own directory instead
         _cgroup_chain_limits,
         _derive_default_workers,
         _env_workers_override,
-        _bounded_requested_jobs as _bounded_requested_jobs,
+        _bounded_requested_jobs,
         _parse_bounded_args,
     )
 
