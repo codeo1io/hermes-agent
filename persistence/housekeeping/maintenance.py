@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from datetime import timedelta
-from typing import Mapping, Optional, Protocol, Sequence, runtime_checkable
+from typing import Any, Mapping, Optional, Protocol, Sequence, runtime_checkable
 
 from ..conversation.messages import TranscriptRow
 from ..core.identity import JsonValue, SessionId
@@ -331,8 +331,16 @@ class SessionMaintenance(Protocol):
         """Upsert this backend's liveness row by ``backend_id``; ``last_heartbeat`` None stamps now. An empty ``backend_id`` writes nothing."""
         ...
 
-    def clear_backend_heartbeat(self, backend_id: str) -> bool:
-        """Delete the heartbeat row of ``backend_id``; True when a row was deleted. An empty id returns False without a write."""
+    def clear_backend_heartbeat(self, backend_id: str, *, patience_s: Optional[float] = None) -> bool:
+        """Delete the heartbeat row of ``backend_id``; True when a row was deleted. An empty id returns False without a write. ``patience_s`` bounds the write's lock wait for the signal-receipt clear (near zero: fail fast, the reclaim fence is the backstop); None keeps the store default."""
+        ...
+
+    def list_backend_heartbeats(self) -> list[dict[str, Any]]:
+        """Every heartbeat row (``backend_id, pid, started_at, last_heartbeat, profile, host``) as a mapping, ordered by ``backend_id`` — the reclaim pass's view of the table."""
+        ...
+
+    def drop_backend_heartbeats(self, observed: Mapping[str, float], *, patience_s: Optional[float] = None) -> list[str]:
+        """Delete each heartbeat row only while its ``last_heartbeat`` has not advanced past the caller's observed snapshot — a live owner that refreshed between the reclaim pass's list and its delete is spared. Returns the ids actually removed, in input order; empty or unknown ids write nothing. ``patience_s`` bounds the writes' lock wait (the reclaim pass's own bulk delete must not delay gateway boot by the default patience); None keeps the store default."""
         ...
 
     def import_sessions(self, sessions: Sequence[Mapping[str, JsonValue]]) -> ImportResult:

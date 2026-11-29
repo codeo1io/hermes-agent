@@ -188,14 +188,16 @@ def test_turn_lease_unstamped_or_foreign_namespace_holder_defers_to_its_expiry(b
         assert coord.try_acquire_turn_lease(session_id=sid, holder="contender", ttl_seconds=300.0) is False
 
 
-def test_turn_lease_rows_expired_a_day_ago_are_swept(backend, scope_a, monkeypatch):
-    # CONTRACT: every acquisition first deletes rows expired more than a day ago, so a late refresh of such a row fails; a recently expired row survives for its holder's refresh.
+def test_turn_lease_rows_expired_past_the_sweep_grace_are_swept(backend, scope_a, monkeypatch):
+    # CONTRACT: every acquisition first deletes rows expired more than the sweep grace (1h — the
+    # longest a still-live suspended holder can go unrefreshed and still revive) ago, so a late
+    # refresh of such a row fails; a recently expired row survives for its holder's refresh.
     coord = backend.open(scope_a).coordination
     now = [1_800_000_000.0]
     monkeypatch.setattr("time.time", lambda: now[0])
     assert coord.try_acquire_turn_lease(session_id=OTHER, holder="ancient", ttl_seconds=1.0) is True
     assert coord.try_acquire_turn_lease(session_id=CHILD, holder="recent", ttl_seconds=86400.0) is True
-    now[0] += 86400.0 + 2.0
+    now[0] += 3600.0 + 2.0
     assert coord.try_acquire_turn_lease(session_id=ROOT, holder="sweeper", ttl_seconds=300.0) is True
     assert coord.refresh_turn_lease(session_id=OTHER, holder="ancient", ttl_seconds=300.0) is False
     assert coord.refresh_turn_lease(session_id=CHILD, holder="recent", ttl_seconds=300.0) is True

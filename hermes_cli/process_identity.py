@@ -129,6 +129,37 @@ def _process_create_time(pid: Optional[int] = None) -> Optional[float]:
         return None
 
 
+def _process_create_time_epoch(pid: Optional[int] = None) -> Optional[float]:
+    """``pid``'s birth (default: this process) in the WALL-CLOCK (epoch) domain; ``None`` when
+    psutil can't say.
+
+    Domain table — every platform's :func:`process_birth` already yields epoch, so no
+    reconstruction happens here. The former ``boot_time() + raw`` macOS branch double-counted
+    the epoch (rm-104/F-A: psutil's ``create_time(monotonic=True)`` on macOS merely skips the
+    import-time-reference adjustment — the kinfo start is epoch seconds, NOT since-boot — so
+    the sum ran ~2x epoch and the heartbeat pid-reuse fence would have flagged "reuse" on
+    nearly every live owner):
+
+    * macOS: kinfo's ``p_start`` is epoch; ``create_time(monotonic=True)`` is the unadjusted
+      epoch start (the #140580 drift fix's raw value) — epoch natively.
+    * Linux: ``create_time()`` = since-boot start + ``/proc/stat`` btime = epoch (btime re-reads
+      per call; WSL2 re-anchor drift is seconds-scale, inside a directional fence's tolerance).
+    * Windows: ``create_time()`` is epoch natively.
+
+    For DIRECTIONAL age fences that compare against epoch stamps — the heartbeat pid-reuse
+    fence compares the row's ``started_at`` (``time.time()``, stamped by the gateway) against
+    the pid's birth. Exact identity matching keeps :func:`process_birth`: same value on every
+    platform today, but a separate contract on purpose (identity raises ``psutil.Error`` and
+    pins the identity domain; this accessor never raises).
+    """
+    try:
+        import psutil
+
+        return process_birth(psutil.Process(os.getpid() if pid is None else pid))
+    except Exception:  # health: allow BLE001 -- best-effort probe: any failure is "psutil can't say" (None)
+        return None
+
+
 @functools.lru_cache(maxsize=1)
 def _live_boot_id() -> Optional[str]:
     """The kernel's id for the running boot (Linux); ``None`` elsewhere or when unreadable."""

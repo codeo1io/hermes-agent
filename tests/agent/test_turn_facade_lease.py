@@ -328,3 +328,173 @@ def test_interrupt_turn_only_while_active():
     assert calls == ["lost"] and lease.interrupt_message == "lost"
     lease.deactivate_after_liveness_abort()
     assert lease.stop.is_set() and lease.is_turn_active() is False
+
+
+def test_live_holder_registry_lifecycle_and_orphan_predicate():
+    """The same-process live-holder registry (finding 34ce45cd2093): a registered, running
+    lease keeps its holder non-orphaned; unregistering via release or stop_refresher, or losing
+    the lease object entirely (wedge the hard interrupt could not unwind), makes the
+    same-process holder read orphaned so the maintenance sweep retires its expired row within
+    one tick. Holders naming another pid — or sharing only a numeric prefix with ours — are
+    never judged here; they keep the store's pid-death and backstop rules."""
+    import gc
+    import os
+
+    import agent.turn_facade_lease as tfl
+
+    def started(holder):
+        lease = DurableTurnLease(_agent(_Db()), _Db(), "s1", holder)
+        with lease._lock:
+            lease.turn_active = True  # what start() sets before scheduling
+        return lease
+
+    live = started(f"pid={os.getpid()}:turn=t-live:platform=test")
+    tfl.register_live_turn_lease(live)
+    try:
+        assert tfl.turn_lease_holder_is_orphaned(live.holder) is False
+        # Unregistered same-process holder: the dead/wedged turn-thread shape.
+        assert tfl.turn_lease_holder_is_orphaned(f"pid={os.getpid()}:turn=t-dead:platform=test") is True
+        # Foreign pid and malformed holders are not ours to judge.
+        assert tfl.turn_lease_holder_is_orphaned("pid=999999999:turn=t:platform=test") is False
+        assert tfl.turn_lease_holder_is_orphaned("") is False
+        assert tfl.turn_lease_holder_is_orphaned("legacy-holder") is False
+        # Numeric prefix collision: pid=123 must not judge pid=1230's holder.
+        assert tfl.turn_lease_holder_is_orphaned(f"pid={os.getpid()}0:turn=t:platform=test") is False
+
+        # stop_refresher unregisters: a deliberately stopped refresher must not pin the row.
+        live.stop_refresher()
+        assert tfl.turn_lease_holder_is_orphaned(live.holder) is True
+
+        # A collected lease (turn loop died without unwinding) orphans its holder.
+        lost = started(f"pid={os.getpid()}:turn=t-lost:platform=test")
+        tfl.register_live_turn_lease(lost)
+        del lost
+        gc.collect()
+        assert tfl.turn_lease_holder_is_orphaned(f"pid={os.getpid()}:turn=t-lost:platform=test") is True
+
+        # release() unregisters too (normal turn end).
+        ending = started(f"pid={os.getpid()}:turn=t-end:platform=test")
+        tfl.register_live_turn_lease(ending)
+        ending.release()
+        assert tfl.turn_lease_holder_is_orphaned(ending.holder) is True
+    finally:
+        for holder in (f"pid={os.getpid()}:turn=t-live:platform=test",
+                       f"pid={os.getpid()}:turn=t-lost:platform=test",
+                       f"pid={os.getpid()}:turn=t-end:platform=test"):
+            tfl.unregister_live_turn_lease(holder)
+
+
+def test_admission_registers_and_release_unregisters_the_holder(monkeypatch):
+    """Wiring: admit_durable_turn_lease registers the admitted holder in the live registry;
+    the facade's release bracket unregisters it."""
+    import os
+
+    import agent.turn_facade_lease as tfl
+
+    monkeypatch.setattr(
+        "agent.turn_liveness.resolve_turn_liveness_settings", lambda cfg: (None, 1.0)
+    )
+    db = _Db()
+    agent = _agent(db)
+    admission = _admit(agent)
+    assert admission.lease is not None
+    holder = admission.lease.holder
+    assert holder.startswith(f"pid={os.getpid()}")
+    with tfl._LIVE_TURN_LEASES_LOCK:
+        assert holder in tfl._LIVE_TURN_LEASES
+    admission.lease.release()
+    with tfl._LIVE_TURN_LEASES_LOCK:
+        assert holder not in tfl._LIVE_TURN_LEASES
+
+
+def test_orphaned_predicate_prunes_dead_registry_entries():
+    """A collected lease's registry entry is pruned by the sweep predicate itself, so a
+    long-lived gateway's abandoned turns cannot grow ``_LIVE_TURN_LEASES`` without bound."""
+    import gc
+    import os
+
+    from agent import turn_facade_lease as tfl
+
+    holder = f"pid={os.getpid()}:turn=prune-dead:platform=test"
+
+    class _StubLease:  # a plain class: weakref-able like DurableTurnLease
+        def __init__(self):
+            self.holder = holder
+            self._lock = threading.Lock()
+            self.stop = threading.Event()
+            self.turn_active = True
+
+    lease = _StubLease()
+    tfl.register_live_turn_lease(lease)
+    try:
+        assert tfl.turn_lease_holder_is_orphaned(holder) is False
+        del lease
+        gc.collect()
+        assert tfl.turn_lease_holder_is_orphaned(holder) is True
+        assert holder not in tfl._LIVE_TURN_LEASES, (
+            "the collected lease's dead registry entry was left behind (unbounded registry growth)"
+        )
+    finally:
+        with tfl._LIVE_TURN_LEASES_LOCK:
+            tfl._LIVE_TURN_LEASES.pop(holder, None)
+
+
+def test_release_write_failure_still_unregisters_the_holder():
+    """D1 (2026-11-28 live incident, finding 34ce45cd2093): a lease whose durable release write
+    fails — the live gateway's ``WriterMutexTimeout`` at 07:26:12Z, swallowed by design — must
+    still drop its live-registry entry BEFORE the write, so the sweep's same-process predicate
+    retires the expired row at the next tick instead of stranding it on the 24h backstop. The
+    agent holder attrs clear as well: the turn is over even though the row lingers."""
+    import os
+
+    import agent.turn_facade_lease as tfl
+
+    class _ReleaseTimeoutDb(_Db):
+        def release_session_turn_lease(self, session_id, holder):
+            raise RuntimeError("writer mutex timeout: release write refused")
+
+    db = _ReleaseTimeoutDb()
+    agent = _agent(db)
+    lease = DurableTurnLease(agent, db, "s1", f"pid={os.getpid()}:turn=t-d1:platform=test")
+    lease.turn_active = True
+    agent._active_session_turn_lease_holder = lease.holder
+    agent._active_session_turn_lease_ttl_seconds = LEASE_TTL_SECONDS
+    tfl.register_live_turn_lease(lease)
+
+    lease.release()  # the release write raises; release() swallows and logs
+
+    assert tfl.turn_lease_holder_is_orphaned(lease.holder) is True, (
+        "a release write that fails must still orphan the holder (registry before the fallible write)"
+    )
+    assert agent._active_session_turn_lease_holder is None
+    assert agent._active_session_turn_lease_ttl_seconds is None
+
+
+def test_lease_loss_path_unregisters_without_any_release_write(monkeypatch):
+    """D1b (same incident, 07:24–07:26Z): the lease-loss path — refresh starved to the authority
+    deadline, turn interrupted by the lease machinery — unregisters the holder via
+    stop_refresher while no release write is ever attempted; the expired row is exactly the
+    shape the sweep's predicate exists to retire."""
+    import os
+
+    import agent.turn_facade_lease as tfl
+
+    monkeypatch.setattr(
+        "agent.turn_liveness.resolve_turn_liveness_settings", lambda cfg: (None, 1.0)
+    )
+    db = _Db()
+    agent = _agent(db)
+    admission = _admit(agent)
+    assert admission.lease is not None
+    lease = admission.lease
+    holder = lease.holder
+    with lease._lock:
+        lease.turn_active = True  # what start() sets before scheduling the refresher
+    assert tfl.turn_lease_holder_is_orphaned(holder) is False
+
+    lease.stop_refresher()  # what _stop_on_exhausted_authority / the watchdog callback runs
+
+    assert tfl.turn_lease_holder_is_orphaned(holder) is True
+    assert db.events == [("acquire", "s1", holder)], "no release write was attempted on this path"
+    lease.release()  # the facade's finally still runs; the release write lands only now
+    assert db.events == [("acquire", "s1", holder), ("release", "s1", holder)]
