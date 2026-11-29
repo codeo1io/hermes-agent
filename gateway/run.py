@@ -4308,12 +4308,12 @@ def _housekeeping_state_db_maintenance(launch: Optional[tuple[Path, Path]] = Non
     scope = profile_scope()
     store = open_persistence(scope, eager=True)
     try:
-        # Ungated and first: a killed holder's expired lease row is residue, not retention.
-        # (Fork semantics, ported from the pre-0.23.3 hermes_state_compression sweep: lease
-        # hygiene is not retention, so it runs even when both retention gates are off; the old pre-0.23.3
-        # chore had no early return either; upstream never gained one. The coordination repo's grace
-        # window matches the old _TURN_LEASE_SWEEP_GRACE_S.)
-        store.coordination.sweep_expired_turn_leases()
+        # Ungated and first: a killed holder's expired lease row is residue, not retention
+        # (fork semantics; the grace window matches the old _TURN_LEASE_SWEEP_GRACE_S) — and
+        # the registry predicate adds this process's own turn-thread orphans (dead/wedged
+        # turns whose process is alive — invisible to the kernel pid proof).
+        from agent.turn_facade_lease import turn_lease_holder_is_orphaned as _orphaned
+        store.coordination.sweep_expired_turn_leases(extra_dead_holder=_orphaned)
         if _sess_cfg.get("auto_archive", False):
             run_auto_archive(
                 store, idle_days=float(_sess_cfg.get("auto_archive_days", 3)),

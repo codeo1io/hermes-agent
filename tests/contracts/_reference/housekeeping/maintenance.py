@@ -630,10 +630,25 @@ class InMemoryMaintenance:
             "backend_id": str(backend_id), "pid": int(pid), "started_at": float(started_at), "last_heartbeat": stamp, "profile": str(profile), "host": str(host),
         }
 
-    def clear_backend_heartbeat(self, backend_id: str) -> bool:
+    def clear_backend_heartbeat(self, backend_id: str, *, patience_s: Optional[float] = None) -> bool:
         if not backend_id:
             return False
-        return self._heartbeats().pop(backend_id, None) is not None
+        return self._heartbeats().pop(backend_id, None) is not None  # in-memory: the kwarg is accepted and ignored
+
+    def list_backend_heartbeats(self) -> list[dict[str, Any]]:
+        return [dict(row) for _, row in sorted(self._heartbeats().items())]
+
+    def drop_backend_heartbeats(self, observed: Mapping[str, float], *, patience_s: Optional[float] = None) -> list[str]:
+        table = self._heartbeats()  # in-memory: the kwarg is accepted and ignored
+        removed: list[str] = []
+        for backend_id, stamp in observed.items():
+            if not backend_id:
+                continue
+            row = table.get(str(backend_id))
+            if row is not None and row["last_heartbeat"] <= float(stamp):
+                table.pop(str(backend_id))
+                removed.append(str(backend_id))
+        return removed
 
     # ── read-only probes ──────────────────────────────────────────────────
 

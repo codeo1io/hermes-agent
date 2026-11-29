@@ -275,36 +275,53 @@ class SQLiteCoordinationRepository(DeliveryObligationVerbs, SubagentLedgerVerbs)
         with translated():
             return bool(store._execute_write(_do, patience_s=patience_s))
 
-    def sweep_expired_turn_leases(self) -> int:
+    def sweep_expired_turn_leases(self, *, extra_dead_holder=None) -> int:
         """Ungated hygiene for ONE profile's store: retire expired turn-lease rows nobody can
         renew; returns rows removed. Gateway maintenance calls this ALWAYS — lease residue is
         not retention, so it must not wait for a retention gate (fork semantics, ported from
-        the pre-0.23.3 ``hermes_state_compression`` sweep on adoption). Two rules, one order.
+        the pre-0.23.3 ``hermes_state_compression`` sweep on adoption). Three rules, one order.
         TTL backstop: expiry older than ``TURN_LEASE_SWEEP_GRACE_SECONDS`` goes whatever the
         holder — the grace is also the longest a still-live suspended holder can go
         unrefreshed and still revive, so past it nobody may. Holder-aware: within the grace,
         an expired row goes only when its holder is provably dead
         (``holder_process_is_dead``; recycled pids read alive, foreign/unstamped namespaces
-        defer to the backstop). A holder killed without releasing leaves an unrenewable row —
-        refresh and release match on holder — that a quiescent store otherwise keeps forever.
-        The claim path above sweeps only the backstop, and only for a conversation somebody
-        re-claims; this adds the mid-window holder-aware retirement for the rest."""
+        defer to the backstop) or the caller's ``extra_dead_holder`` predicate judges it
+        orphaned — the client layer's same-process live-holder registry, in-process truth the
+        kernel pid proof cannot see (a dead/wedged turn THREAD inside a live process). The
+        judgments are caller code: they run on a READ-ONLY candidate pass before the write
+        txn (never evaluated while it holds the store's lock), and each doomed delete
+        re-verifies the row's holder and expiry in-txn — a row refreshed between the passes
+        survives whatever the predicates decided a moment earlier. A holder killed without
+        releasing leaves an unrenewable row — refresh and release match on holder — that a
+        quiescent store otherwise keeps forever. The claim path above sweeps only the
+        backstop, and only for a conversation somebody re-claims; this adds the mid-window
+        holder-aware retirement for the rest."""
         now = time.time()
         store = self._store.holder()
+        with translated():
+            # Read-only candidate pass: expired, within-grace rows — the kernel proof and the
+            # caller's predicate both judge here, OUTSIDE the write txn.
+            candidates = [
+                (row["conversation_id"], row["holder"]) for row in store._read_all(
+                    "SELECT conversation_id, holder FROM session_turn_leases "
+                    "WHERE expires_at < ? AND expires_at >= ?",
+                    (now, now - TURN_LEASE_SWEEP_GRACE_SECONDS))]
+        pre_judged = [
+            (conversation_id, holder) for conversation_id, holder in candidates
+            if holder_process_is_dead(holder)
+            or (extra_dead_holder is not None and extra_dead_holder(holder))]
         def _do(conn):
+            # Retry-safe shape (``_do`` re-runs on write replay): ``now`` and ``pre_judged``
+            # are fixed before the write; each doomed delete re-verifies, so a replay only
+            # re-runs the same verdicts.
             removed = conn.execute(
                 "DELETE FROM session_turn_leases WHERE expires_at < ?",
                 (now - TURN_LEASE_SWEEP_GRACE_SECONDS,)).rowcount
-            doomed = [
-                row["conversation_id"] for row in conn.execute(
-                    "SELECT conversation_id, holder FROM session_turn_leases "
-                    "WHERE expires_at < ? AND expires_at >= ?",
-                    (now, now - TURN_LEASE_SWEEP_GRACE_SECONDS))
-                if holder_process_is_dead(row["holder"])]
-            for conversation_id in doomed:
+            for conversation_id, holder in pre_judged:
                 removed += conn.execute(
-                    "DELETE FROM session_turn_leases WHERE conversation_id = ?",
-                    (conversation_id,)).rowcount
+                    "DELETE FROM session_turn_leases WHERE conversation_id = ? AND holder = ?"
+                    " AND expires_at < ?",
+                    (conversation_id, holder, now)).rowcount
             return removed
         with translated():
             return int(store._execute_write(_do) or 0)
