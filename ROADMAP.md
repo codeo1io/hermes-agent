@@ -14,9 +14,9 @@
 ## Open items
 
 ### Add test coverage for 20 untested module(s)
-- id: `rm-002` | track: reliability | priority: 100.0 | status: candidate
+- id: `rm-002` | track: security | priority: 100.0 | status: candidate
 - signals: reliability.no_tests:acp_adapter/__main__.py, reliability.no_tests:acp_adapter/elicitation.py, reliability.no_tests:acp_adapter/gateway_reply.py, reliability.no_tests:agent/agent_init_fallback.py, reliability.no_tests:agent/agent_init_ollama.py (+15 more)
-- acceptance: Every module in ['acp_adapter/__main__.py', 'acp_adapter/elicitation.py', 'acp_adapter/gateway_reply.py', 'agent/agent_init_fallback.py', 'agent/agent_init_ollama.py', 'agent/agent_init_params.py', 'agent/api_request_hooks.py', 'agent/auxiliary_async_rebuild.py', 'agent/auxiliary_call_outcome.py', 'agent/auxiliary_codex_response.py', 'agent/auxiliary_custom_credentials.py', 'agent/auxiliary_fallback_recovery.py', 'agent/auxiliary_health.py', 'agent/auxiliary_local_runtime.py', 'agent/auxiliary_openai_url.py', 'agent/auxiliary_plugin_oauth.py', 'agent/auxiliary_profile_gates.py', 'agent/auxiliary_rate_limit_backoff.py', 'agent/bedrock_service_tiers.py', 'agent/cache_bounds.py'] has a corresponding test file with at least one passing test
+- acceptance: Every module in `['acp_adapter/__main__.py', 'acp_adapter/elicitation.py', 'acp_adapter/gateway_reply.py', 'agent/agent_init_fallback.py', 'agent/agent_init_ollama.py', 'agent/agent_init_params.py', 'agent/agent_init_session.py', 'agent/api_request_hooks.py', 'agent/auxiliary_async_rebuild.py', 'agent/auxiliary_call_outcome.py', 'agent/auxiliary_codex_response.py', 'agent/auxiliary_custom_credentials.py', 'agent/auxiliary_fallback_recovery.py', 'agent/auxiliary_health.py', 'agent/auxiliary_local_runtime.py', 'agent/auxiliary_openai_url.py', 'agent/auxiliary_plugin_oauth.py', 'agent/auxiliary_profile_gates.py', 'agent/auxiliary_rate_limit_backoff.py', 'agent/bedrock_service_tiers.py']` has a corresponding test file with at least one passing test
 - evidence: full suite green (python -m pytest -q) at HEAD; conductor validation digest validation:v1:<sha> recorded in the shipping PR
 
 ### Restore main's required CI checks to green
@@ -36,7 +36,7 @@
 
 ### Refactor 20 high-complexity function(s)
 - id: `rm-001` | track: reliability | priority: 90.0 | status: candidate
-- signals: reliability.complexity_hot:apps/desktop/electron/main.ts::L1390, reliability.complexity_hot:apps/desktop/electron/main.ts::L1390, reliability.complexity_hot:apps/desktop/electron/main.ts::L1443, reliability.complexity_hot:apps/desktop/electron/main.ts::L1457, reliability.complexity_hot:apps/desktop/electron/main.ts::L1479 (+15 more)
+- signals: reliability.complexity_hot:apps/desktop/electron/main.ts::L1389, reliability.complexity_hot:apps/desktop/electron/main.ts::L1389, reliability.complexity_hot:apps/desktop/electron/main.ts::L1442, reliability.complexity_hot:apps/desktop/electron/main.ts::L1456, reliability.complexity_hot:apps/desktop/electron/main.ts::L1478 (+15 more)
 - acceptance: Each flagged function is decomposed below the branch threshold with behavior locked by characterization tests
 - evidence: ast-based branch-count check passes at HEAD (full suite green; conductor validation digest validation:v1:<sha> recorded in the shipping PR)
 
@@ -46,7 +46,7 @@
 - evidence: campaign-recorded in hermes-agent ROADMAP.md
 
 ### Forward-port gateway host-lock identity if adoption slips
-- id: `rm-082` | track: reliability | priority: 88.0 | status: candidate
+- id: `rm-082` | track: docs | priority: 88.0 | status: candidate
 - acceptance: (1) liveness never infers identity from argv substrings; host-lock/boot-epoch decide; (2) invariant tests are red on base for the recycled-PID and post-reboot-refusal cases and green after; (3) gateway/AGENTS.md HX003 guidance is updated to the new doctrine
 - evidence: campaign-recorded in hermes-agent ROADMAP.md
 
@@ -65,13 +65,20 @@
 - acceptance: fork update docs describe channel selection and rollback; an update dry-run follows the release tag without a stitch commit
 - evidence: campaign-recorded in hermes-agent ROADMAP.md
 
+### Clear 1 flagged-risk module(s): tests/persistence_sqlite/conversation/test_latest_todo_undone_copy.py and kin
+- id: `rm-089` | track: reliability | priority: 63.0 | status: candidate
+- signals: reliability.todo_cluster:tests/persistence_sqlite/conversation/test_latest_todo_undone_copy.py
+- acceptance: Every FIXME/HACK/XXX marker is either resolved or converted to a tracked issue reference
+- acceptance: Re-running the todo-density detector yields zero modules above threshold
+- evidence: grep for markers returns 0 unresolved; linked issues cited
+
 ### Post-adoption capability shortlist
 - id: `rm-086` | track: reliability | priority: 60.0 | status: candidate
 - acceptance: acp_adapter ImportErrors eliminated from the full-suite census; each capability decision recorded with its upstream issue ref and a fork-fit note
 - evidence: campaign-recorded in hermes-agent ROADMAP.md
 
 ### Two low-severity cleanups
-- id: `rm-087` | track: reliability | priority: 40.0 | status: candidate
+- id: `rm-087` | track: docs | priority: 40.0 | status: candidate
 - acceptance: the fallback names an uploadable artifact (or the handoff JSON provably exists at the tag path); the next AGENTS.md addition routes to an area file and the hub stays under cap
 - evidence: campaign-recorded in hermes-agent ROADMAP.md
 
