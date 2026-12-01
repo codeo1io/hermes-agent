@@ -1,0 +1,150 @@
+{
+ "note": "prior findings already reported on this frozen tree (HEAD 0a643a9092e) \u2014 do NOT re-report these; find NEW issues",
+ "count": 24,
+ "findings": [
+  {
+   "file": "hermes_cli/web_server.py",
+   "line": 306,
+   "sev": "",
+   "issue": "Dashboard session token still rides the download-link query string and lands in uvicorn access logs \u2014 RE-CONFIRMED (guard now constant-time and path-narrowed, c"
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 844,
+   "sev": "",
+   "issue": "Credential-denylist gaps on write/delete paths (:655/:740/:844) re-verified on this tree (write-text handler read live; byte-identical commit to twice-verified "
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 404,
+   "sev": "",
+   "issue": "/api/media/proxy host allowlist is bypassable via HTTP redirects (follow_redirects re-fetches unvalidated hosts)"
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 867,
+   "sev": "",
+   "issue": "POST /api/fs/write-text escapes the locked managed-files root \u2014 unconfined host write in hosted deployments while every sibling route is confined"
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 803,
+   "sev": "",
+   "issue": "/api/fs/read-text and /api/fs/read-data-url skip the credential denylist on the SSH-workspace backend branch (.env/auth.json readable on the remote host)"
+  },
+  {
+   "file": "hermes_cli/web_routers/git.py",
+   "line": 184,
+   "sev": "",
+   "issue": "Hosted managed-files root not enforced on 16 of 19 git routes (only review/diff, file-diff, commit-context call _hosted_fs_read_guard): status/worktrees/branche"
+  },
+  {
+   "file": "hermes_cli/web_routers/ops.py",
+   "line": 595,
+   "sev": "",
+   "issue": "POST /api/ops/backup body.output is an unconfined host write outside the locked managed root"
+  },
+  {
+   "file": "hermes_cli/web_routers/ops.py",
+   "line": 603,
+   "sev": "",
+   "issue": "Backup round-trip exfiltrates .env/auth.json/vault.key past the hosted managed-files credential denylist"
+  },
+  {
+   "file": "hermes_cli/web_routers/analytics.py",
+   "line": 35,
+   "sev": "",
+   "issue": "GET /api/config/raw returns raw config.yaml text, bypassing the credential denylist that names config.yaml"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "line": 91,
+   "sev": "",
+   "issue": "Desktop cron-ownership/scheduler-startup policy lives in the declared web_server facade although a cron sibling exists"
+  },
+  {
+   "file": "hermes_cli/web_routers/ops.py",
+   "line": 630,
+   "sev": "",
+   "issue": "POST /api/ops/import restores from any caller-named host path \u2014 file-existence oracle and out-of-root read primitive"
+  },
+  {
+   "file": "web/src/pages/ChatPage.tsx",
+   "line": 1292,
+   "sev": "",
+   "issue": "Skills-page '/learn' deep link destroys its URL seed 800ms before the PTY send \u2014 a transient socket drop in that window silently loses the user's command with n"
+  },
+  {
+   "file": "hermes_cli/web_routers/messaging.py",
+   "line": 1057,
+   "sev": "P2",
+   "issue": "The CLI\u2194gateway boundary has no bounded seam in either direction: messaging.py alone binds 9 gateway modules via 12 import statements including gateway.platform"
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 845,
+   "sev": "P1",
+   "issue": "Credential-denylist gaps on write/delete paths (:655 upload, :738 delete, :845 fs_write_text handlers re-read live this run) \u2014 backup round-trip exfil class per"
+  },
+  {
+   "file": "hermes_cli/web_server_files.py",
+   "line": 79,
+   "sev": "P2",
+   "issue": "51 lazy-import sites reach gateway private `_underscore` symbols from hermes_cli/cron/tui_gateway \u2014 cross-package dependency on declared non-API"
+  },
+  {
+   "file": "web/src/lib/api.ts",
+   "line": 2006,
+   "sev": "P3",
+   "issue": "web SPA StatusResponse declares auth-gated fields as required: server sends hermes_home/config_path/env_path/gateway_pid/gateway_health_url/gateways only when auth_required is false"
+  },
+  {
+   "file": "web/src/components/ChatSessionList.tsx",
+   "line": 103,
+   "sev": "P2",
+   "issue": "Web dashboard polls drive full-store recursive-CTE session listing + full-table COUNT with no change detection"
+  },
+  {
+   "file": "web/src/pages/SessionsPage.tsx",
+   "line": 740,
+   "sev": "P2",
+   "issue": "web/ dashboard holds none of the root TypeScript doctrine: zero store atoms, a 1406-line App route root, and 2000-line page roots threading 11-prop callback bundles"
+  },
+  {
+   "file": "hermes_cli/web_server.py",
+   "line": 309,
+   "sev": "P3",
+   "issue": "Dashboard session token is transmitted in the download-link query string and lands in uvicorn access logs (stdout/journald)"
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 739,
+   "sev": "P1",
+   "issue": "DELETE /api/files \u2014 destructive managed-files endpoint has zero behavior tests for its guards"
+  },
+  {
+   "file": "hermes_cli/web_routers/actions.py",
+   "line": 161,
+   "sev": "P3",
+   "issue": "/api/gateway/restart route: no test drives the HTTP endpoint; profile\u2192argv propagation and multiplex-unnamed behavior unpinned while the destructive-route contract test claims to enumerate 'Every dest"
+  },
+  {
+   "file": "hermes_cli/web_routers/dashboard_ui.py",
+   "line": 125,
+   "sev": "P3",
+   "issue": "GET /api/dashboard/plugins/rescan and other GET mutations are CSRF-able under cookie (gated) auth"
+  },
+  {
+   "file": "web/src/pages/SessionsPage.tsx",
+   "line": 1,
+   "sev": "P3",
+   "issue": "Fat route roots violate the TS structure rule (thin route roots, src/store atoms): SessionsPage.tsx is 2,158 lines and ChatPage.tsx 2,073 lines \u2014 single page modules far past the 2,000-line file cap t"
+  },
+  {
+   "file": "hermes_cli/web_routers/files.py",
+   "line": 983,
+   "sev": "P3",
+   "issue": "GET /api/fs/git-root is the only fs read route that omits _hosted_fs_read_guard, letting an authenticated client probe arbitrary absolute paths outside the locked managed root on hosted deployments (/"
+  }
+ ]
+}

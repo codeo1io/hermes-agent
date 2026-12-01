@@ -1,0 +1,42 @@
+{
+ "note": "prior findings already reported on this frozen tree (HEAD 0a643a9092e) \u2014 do NOT re-report these; find NEW issues",
+ "count": 6,
+ "findings": [
+  {
+   "file": "skills/AGENTS.md",
+   "line": 11,
+   "sev": "",
+   "issue": "Auto-loaded contributor guidance lists optional-skills categories including nonexistent `migration` and omits 9 real on-disk categories (data-science, dogfood, "
+  },
+  {
+   "file": "optional-skills/mlops/training/unsloth/SKILL.md",
+   "line": 40,
+   "sev": "",
+   "issue": "Scraper boilerplate in 3 shipped skills (unsloth:40, axolotl:125, pytorch-fsdp:41): instructs the nonexistent 'view' tool, advertises '### scripts/' and '### as"
+  },
+  {
+   "file": "optional-skills/research/research-paper-writing/references/phase5-paper-drafting.md",
+   "line": 63,
+   "sev": "",
+   "issue": "Reference doc links use skill-root-relative paths from inside references/, double-nesting to references/references/writing-guide.md etc. \u2014 4 dead links in the s"
+  },
+  {
+   "file": "skills/AGENTS.md",
+   "line": 8,
+   "sev": "",
+   "issue": "skills/AGENTS.md cites `skills/github/` and `skills/mlops/` as bundled category directories; neither exists on disk"
+  },
+  {
+   "file": "skills/AGENTS.md",
+   "line": 59,
+   "sev": "P3",
+   "issue": "skills/AGENTS.md routes the skill-PR salvage checklist to a file that exists nowhere (references/new-skill-pr-salvage.md in the nonexistent hermes-agent-dev skill) [documentation] \u2014 This is the author"
+  },
+  {
+   "file": "skills/AGENTS.md",
+   "line": 13,
+   "sev": "P2",
+   "issue": "skills/AGENTS.md optional-skills category list is stale: cites deleted `migration`, omits 10 real categories"
+  }
+ ]
+}

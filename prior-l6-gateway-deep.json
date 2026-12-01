@@ -1,0 +1,228 @@
+{
+ "note": "prior findings already reported on this frozen tree (HEAD 0a643a9092e) \u2014 do NOT re-report these; find NEW issues",
+ "count": 37,
+ "findings": [
+  {
+   "file": "gateway/run_busy.py",
+   "line": 1557,
+   "sev": "P1",
+   "issue": "Unbound profile-scope config write: deferred destructive-slash confirm's 'always' answer runs `from cli import save_config_value` and persists approvals.destruc"
+  },
+  {
+   "file": "gateway/session_results.py",
+   "line": 151,
+   "sev": "",
+   "issue": "gateway writes transcript rows via raw SQL and private state-facade methods, outside the guarded mutation surface"
+  },
+  {
+   "file": "gateway/platforms/webhook_delivery.py",
+   "line": 86,
+   "sev": "",
+   "issue": "Every webhook reply full-scans the ever-growing session_admissions table with non-indexable json_extract predicates"
+  },
+  {
+   "file": "gateway/session_ingress_media.py",
+   "line": 531,
+   "sev": "",
+   "issue": "Media-message settlement full-scans the entire messages table (instr on content) and scans session_admissions inside the state.db write lock"
+  },
+  {
+   "file": "gateway/relay/media.py",
+   "line": 103,
+   "sev": "",
+   "issue": "Relay media upload reads up to 25 MB from disk synchronously on the asyncio event loop before dispatching the POST to the executor"
+  },
+  {
+   "file": "gateway/session_settlement_recovery.py",
+   "line": 44,
+   "sev": "",
+   "issue": "recover_failed_settlement retries forever at fixed 1s with no backoff, no logging, and no stop gate"
+  },
+  {
+   "file": "gateway/run.py",
+   "line": 4331,
+   "sev": "",
+   "issue": "Persistently failing cron delivery drain is invisible at default log level while workers report queued rows as success"
+  },
+  {
+   "file": "gateway/status.py",
+   "line": 1563,
+   "sev": "",
+   "issue": "Two racing gateway starters can both win a platform token scoped-lock via the empty-file unlink window"
+  },
+  {
+   "file": "gateway/relay/ws_transport.py",
+   "line": 947,
+   "sev": "",
+   "issue": "Cascade: one persistently-failing buffered relay frame head-of-line blocks every profile's inbound drain forever"
+  },
+  {
+   "file": "gateway/platforms/api_server.py",
+   "line": 782,
+   "sev": "",
+   "issue": "_resolve_media_to_data_urls does sync multi-MB file reads + base64 + regex directly on the asyncio event loop in 6 HTTP handlers"
+  },
+  {
+   "file": "gateway/kanban_watchers_dispatcher.py",
+   "line": 268,
+   "sev": "",
+   "issue": "Auto-decompose ticker pins the board by mutating process-global os.environ['HERMES_KANBAN_BOARD'] and holds it across list_triage_ids() + per-task decompose_tas"
+  },
+  {
+   "file": "gateway/run.py",
+   "line": 76,
+   "sev": "",
+   "issue": "The designated facade holds 5243 lines (2.6x the 2000 cap) including behaviour the convention bans from facades: _TELEGRAM_NOISY_STATUS_RE (a ~40-line Telegram-"
+  },
+  {
+   "file": "gateway/sticker_cache.py",
+   "line": 55,
+   "sev": "",
+   "issue": "get_cached_description() runs _load_cache() \u2014 full read+json-parse of the ENTIRE unbounded sticker_cache.json \u2014 synchronously on the event loop for every inboun"
+  },
+  {
+   "file": "gateway/wake.py",
+   "line": 260,
+   "sev": "P1",
+   "issue": "Wake self-POST retry ladder (429/backoff, WAKE_TURN_TIMEOUT total) with no Idempotency-Key \u2014 duplicate concurrent turns on retry; ladder re-read verbatim this r"
+  },
+  {
+   "file": "gateway/slash_commands_session.py",
+   "line": 930,
+   "sev": "",
+   "issue": "/save cleanup chains os.remove(temp_path) then os.rmdir(temp_dir) inside one suppress(Exception): when the file remove fails (handle held, EACCES) the rmdir is "
+  },
+  {
+   "file": "gateway/session_hosted_transport.py",
+   "line": 371,
+   "sev": "",
+   "issue": "Hosted-room receipt-polling watcher exits permanently on the first transient error, stranding pending on_terminal callbacks"
+  },
+  {
+   "file": "gateway/hooks.py",
+   "line": 133,
+   "sev": "P2",
+   "issue": "User hook handlers run INLINE on the gateway event loop with no per-handler timeout and no thread isolation (emit_collect calls fn(...) then awaits if coro; exc"
+  },
+  {
+   "file": "gateway/run_heartbeat_restore.py",
+   "line": 51,
+   "sev": "P2",
+   "issue": "Gateway-wide heartbeat poller (POLL_SECONDS=5.0, hermes_cli/heartbeat.py:20, run_goals.py:198) runs restore_heartbeat_watches every tick: once ONE session in AN"
+  },
+  {
+   "file": "gateway/run_inbound.py",
+   "line": 1014,
+   "sev": "P2",
+   "issue": "Idle bespoke slash flows run OUTSIDE the per-source profile scope: _dispatch_idle wraps only the plain_handler path in _async_profile_scope_for_source(source); "
+  },
+  {
+   "file": "gateway/session_tool_events.py",
+   "line": 8,
+   "sev": "P3",
+   "issue": "bounded_args() JSON-encodes the ENTIRE tool-arguments payload on every viewer event just to measure its length (:8), and re-encodes per retained key on overflow"
+  },
+  {
+   "file": "gateway/AGENTS.md",
+   "line": 14,
+   "sev": "P2",
+   "issue": "gateway/AGENTS.md says each adapter picks a base toolset 'Telegram \u2192 messaging' \u2014 no messaging toolset exists \u2014 This is the one-sentence guidance an adapter author reads to choose a toolset. The named"
+  },
+  {
+   "file": "gateway/session_api.py",
+   "line": 10,
+   "sev": "P2",
+   "issue": "hermes_state sibling privates are de-facto cross-package API, contradicting the facade doctrine \u2014 Root AGENTS.md defines the facade as 'public entry points + the names other packages import' and says "
+  },
+  {
+   "file": "gateway/platforms/ADDING_A_PLATFORM.md",
+   "line": 208,
+   "sev": "P3",
+   "issue": "ADDING_A_PLATFORM.md 'Built-in Path' names integration points that have moved or been replaced \u2014 while all 27 real chat adapters are plugins \u2014 The routing table sends every 'gateway/platforms/ new ada"
+  },
+  {
+   "file": "gateway/sticker_cache.py",
+   "line": 57,
+   "sev": "P3",
+   "issue": "Sticker-cache lookup reads and JSON-parses the whole unbounded cache file synchronously on the Telegram event loop \u2014 get_cached_description() calls _load_cache(), which reads and json.loads the ENTIRE"
+  },
+  {
+   "file": "gateway/run_turn.py",
+   "line": 1323,
+   "sev": "P3",
+   "issue": "Stream-consumer startup race: if the consumer materializes after the fixed 10s watch window, it is never run and its delta queue grows undrained for the rest of the turn \u2014 The gateway spawns a watcher"
+  },
+  {
+   "file": "gateway/run_turn.py",
+   "line": 376,
+   "sev": "P2",
+   "issue": "gateway \u2194 tui_gateway package-level cycle: profile-scope policy (launch_profile_policy) lives in the TUI package but is load-bearing for gateway, cron, tools, hermes_cli"
+  },
+  {
+   "file": "gateway/run_shutdown.py",
+   "line": 1,
+   "sev": "P3",
+   "issue": "Facade-split siblings regrowing: run_shutdown.py is 317 lines over the FILE_LINES ratchet and still rising; three more siblings on the same trajectory"
+  },
+  {
+   "file": "gateway/slash_commands.py",
+   "line": 1099,
+   "sev": "P2",
+   "issue": "Relay button taps resolve slash-confirms on the unscoped transport read loop: '/reload-mcp Always' writes the launch profile's config.yaml, while typing 'always' in the same chat writes the served pro"
+  },
+  {
+   "file": "gateway/session_controls.py",
+   "line": 547,
+   "sev": "P3",
+   "issue": "Canonical live session feeds re-walk the entire authority registry (all sessions ever admitted) every 1.5s TUI poll"
+  },
+  {
+   "file": "gateway/session_envelope.py",
+   "line": 166,
+   "sev": "P2",
+   "issue": "~30 production functions whose only callers are tests \u2014 test-only surface masquerading as live behavior, with real drift already visible [maintainability] \u2014 A large family of public functions in core "
+  },
+  {
+   "file": "gateway/run_shutdown.py",
+   "line": 125,
+   "sev": "P2",
+   "issue": "gateway/run_shutdown.py has become an accidental commons: five cross-topic private helpers imported by six sibling phases"
+  },
+  {
+   "file": "gateway/run_startup.py",
+   "line": 394,
+   "sev": "P2",
+   "issue": "Flood-redelivery wake worker (_schedule_flood_redelivery / _arm_flood_timers_for_waiting_rows) never tested \u2014 sole reference stubs it with a MagicMock"
+  },
+  {
+   "file": "gateway/memory_monitor.py",
+   "line": 67,
+   "sev": "P3",
+   "issue": "Dead-at-HEAD production module: every public symbol (`start_memory_monitoring`, `stop_memory_monitoring`, `log_memory_usage`, `is_running`) has zero production callers \u2014 the only importer anywhere is "
+  },
+  {
+   "file": "gateway/platforms/base.py",
+   "line": 1473,
+   "sev": "P2",
+   "issue": "The inbound media size cap (gateway.max_inbound_media_bytes, default 128 MiB, built after #13145 to stop OOM kills from large inbound payloads) is NOT enforced on the document funnel: cache_document_f"
+  },
+  {
+   "file": "gateway/platforms/api_server.py",
+   "line": 1503,
+   "sev": "P3",
+   "issue": "_check_auth fails open (returns None = authorized) when expected_key is empty on the default (non-profile-prefixed) listener; auth for the whole OpenAI-compatible API surface rests solely on the start"
+  },
+  {
+   "file": "gateway/kanban_watchers_dispatcher.py",
+   "line": 269,
+   "sev": "P1",
+   "issue": "Auto-decompose ticker pins kanban board via process-global os.environ, racing every concurrent board resolution in the multiplexed gateway"
+  },
+  {
+   "file": "gateway/slash_commands.py",
+   "line": 1019,
+   "sev": "P2",
+   "issue": "Two more unbound HX002-class config writes: gateway slash commands persist via the CLI facade's save_config_value"
+  }
+ ]
+}

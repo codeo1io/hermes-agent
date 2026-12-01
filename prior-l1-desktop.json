@@ -1,0 +1,18 @@
+{
+ "note": "prior findings already reported on this frozen tree (HEAD 0a643a9092e) \u2014 do NOT re-report these; find NEW issues",
+ "count": 2,
+ "findings": [
+  {
+   "file": "apps/desktop/src/types/hermes.ts",
+   "line": 861,
+   "sev": "P3",
+   "issue": "Desktop re-declares gateway runtime info as hand-maintained SessionRuntimeInfo instead of consuming generated SessionLiveInfo \u2014 12 generated fields invisible, 6 canonical-only fields merged in, no par"
+  },
+  {
+   "file": "apps/desktop/src/types/hermes.ts",
+   "line": 488,
+   "sev": "P2",
+   "issue": "REST serve-backend response shapes are hand-maintained twice (apps/desktop/src/types/hermes.ts and web/src/lib/api.ts) and have already diverged: web's WebhookEnableResponse lacks restart_error"
+  }
+ ]
+}

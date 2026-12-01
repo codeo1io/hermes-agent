@@ -1,0 +1,60 @@
+{
+ "note": "prior findings already reported on this frozen tree (HEAD 0a643a9092e) \u2014 do NOT re-report these; find NEW issues",
+ "count": 9,
+ "findings": [
+  {
+   "file": "pm/lock.py",
+   "line": 231,
+   "sev": "",
+   "issue": "Facts._merge_and_write is an unlocked read-modify-write of facts.json; writers are serialized by two DISJOINT advisory locks \u2014 store-root .install.lock (pm/stor"
+  },
+  {
+   "file": "scripts/ci/check_os_marker_fakes.py",
+   "line": 82,
+   "sev": "",
+   "issue": "The #111866 macOS-fake guard is file-granular: one platforms(\"macos\") marker anywhere launders every OTHER unmarked fake line in the file \u2014 test_gui_command.py:"
+  },
+  {
+   "file": "pm/features.py",
+   "line": 46,
+   "sev": "",
+   "issue": "Persistent enabled-features.json written via plain write_text (no tmp+rename/fsync) while sibling persistence (cron/jobs.py) uses atomic_write_text; crash/ENOSP"
+  },
+  {
+   "file": "pm/workspace.py",
+   "line": 380,
+   "sev": "",
+   "issue": "Existing store manifest rewritten via read_text\u2192write_text with no tmp+rename (atomic_write_text exists in-tree); a crash or full disk mid-write truncates the m"
+  },
+  {
+   "file": "scripts/code_health/config.py",
+   "line": 172,
+   "sev": "P3",
+   "issue": "Size-ratchet scope enumerates every TypeScript flavour (.ts/.tsx/.mts/.cts) but no plain-JavaScript suffix, so .js/.mjs/.cjs units escape FILE_LINES ratchet ent"
+  },
+  {
+   "file": "scripts/code_health/py_rules.py",
+   "line": 864,
+   "sev": "P3",
+   "issue": "4 of the 13 shipped code-health detectors have zero behavioural tests anywhere: HX002 new_env_var (:297), HX004 unscoped_secret_fallback (:323), HX007..., HX012"
+  },
+  {
+   "file": "scripts/ci/check_os_marker_fakes.py",
+   "line": 39,
+   "sev": "P2",
+   "issue": "os-marker-fakes lint enforces macOS only \u2014 unmarked sys.platform='win32' fakes stay CI-green and invisible to the Windows lane"
+  },
+  {
+   "file": "pm/client.py",
+   "line": 287,
+   "sev": "P3",
+   "issue": "pm/client.py typed wrappers hand-mirror pm/operations.py signatures with no parity guard \u2014 a missed kwarg silently uses the operation default"
+  },
+  {
+   "file": "hermes_platform/resolver/base.py",
+   "line": 45,
+   "sev": "P3",
+   "issue": "hermes_platform resolver protocols Resolver/Probeable have exactly one implementor and zero load-bearing uses"
+  }
+ ]
+}
