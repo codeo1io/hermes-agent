@@ -9,6 +9,7 @@
 ## Fleet context
 
 - upstreams (this repo builds on): .github, agent
+- dependents (changes here affect): (host), agent, dashboard, hermes-infra, hermes-stewardship-dashboard, jarvis, maestro, magic-hermes
 - graph: evidence-derived (imports/refs/deploy surfaces); advisory
 
 ## Open items
@@ -76,6 +77,12 @@
 - id: `rm-086` | track: reliability | priority: 60.0 | status: candidate
 - acceptance: acp_adapter ImportErrors eliminated from the full-suite census; each capability decision recorded with its upstream issue ref and a fork-fit note
 - evidence: campaign-recorded in hermes-agent ROADMAP.md
+
+### Refresh stale top-level documentation
+- id: `rm-090` | track: docs | priority: 43.0 | status: candidate
+- signals: reliability.stale_doc:README.md
+- acceptance: Docs regenerated/updated; staleness detector reports 0 signals
+- evidence: inference.stale_docs returns [] for the repo
 
 ### Two low-severity cleanups
 - id: `rm-087` | track: docs | priority: 40.0 | status: candidate
