@@ -6,9 +6,13 @@ pure in-memory queue/pipe logic, no real process.
 
 from __future__ import annotations
 
+import io
 import os
+import subprocess
 import threading
 import time
+from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -96,3 +100,70 @@ def test_stdout_eof_fails_in_flight_request_promptly():
     assert client._pending == {}
     client._fail_pending_requests("codex app-server client is closing")  # idempotent
     client._proc.stdout.close()
+
+
+# --- Kanban sandbox default writable root (rm-091: profile-aware, HX001 seam) ---
+
+class _FakeProc:
+    stdin = io.BytesIO()
+    stdout = io.BytesIO()  # empty stream: reader threads terminate immediately
+    stderr = io.BytesIO()
+    pid = 424242
+
+    def poll(self) -> int | None:
+        return None
+
+    def terminate(self) -> None:
+        pass
+
+    def kill(self) -> None:
+        pass
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+def _spawn_client_capturing_cmd(monkeypatch, spawn_env: dict[str, str]) -> list[str]:
+    """Run CodexAppServerClient.__init__ for a dispatcher-owned kanban worker with
+    Popen patched out; return the argv the codex binary would have received."""
+    from agent.transports import codex_app_server as mod
+
+    monkeypatch.setattr(mod, "hermes_subprocess_env", lambda *a, **k: dict(spawn_env))
+    monkeypatch.delenv("HERMES_HOME", raising=False)
+    monkeypatch.delenv("HERMES_KANBAN_DB", raising=False)
+    monkeypatch.delenv("HERMES_KANBAN_ROOT", raising=False)
+    monkeypatch.delenv("HERMES_DELEGATED_CHILD_CONTEXT", raising=False)
+    monkeypatch.setenv("HERMES_KANBAN_TASK", "t-rm091")
+    captured: dict[str, Any] = {}
+
+    def _fake_popen(cmd, **kwargs):
+        captured["cmd"] = list(cmd)
+        return _FakeProc()
+
+    monkeypatch.setattr(subprocess, "Popen", _fake_popen)
+    CodexAppServerClient(codex_bin="codex")
+    return captured["cmd"]
+
+
+def test_kanban_default_root_is_profile_aware_when_spawn_env_lacks_hermes_home(monkeypatch, tmp_path):
+    """Without HERMES_HOME in the child env, the sandbox writable root must follow the
+    owning profile's bound home (get_hermes_home()), never the literal ~/.hermes —
+    otherwise a profile-scoped worker gets workspace-write on the launch profile's
+    kanban board (HX001 cross-profile leak; rm-091)."""
+    profile_home = tmp_path / "profile-A"
+    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: profile_home)
+    cmd = _spawn_client_capturing_cmd(monkeypatch, {"PATH": "/usr/bin"})
+    joined = " ".join(cmd)
+    assert f'sandbox_workspace_write.writable_roots=["{profile_home}/kanban"]' in joined
+    assert "~/.hermes" not in joined
+
+
+def test_kanban_default_root_prefers_spawn_env_hermes_home(monkeypatch, tmp_path):
+    """An explicit HERMES_HOME in the child env wins over the parent's profile binding:
+    a worker re-homed by its dispatcher must fence onto its own board (pin the
+    pre-existing fencing semantics so the rm-091 fix cannot regress them)."""
+    child_home = tmp_path / "child-home"
+    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: tmp_path / "elsewhere")
+    cmd = _spawn_client_capturing_cmd(monkeypatch, {"HERMES_HOME": str(child_home)})
+    joined = " ".join(cmd)
+    assert f'sandbox_workspace_write.writable_roots=["{child_home}/kanban"]' in joined

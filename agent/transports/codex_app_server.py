@@ -80,6 +80,19 @@ def _reap_snapshotted(descendants: list[Any]) -> None:
             child.kill()
 
 
+def _kanban_default_root(spawn_env: dict[str, str]) -> str:
+    """Default kanban sandbox writable root: the owning profile's kanban dir.
+
+    ``HERMES_HOME`` in the child env wins (a worker re-homed by its dispatcher
+    fences onto its own board); otherwise the home resolves through
+    ``get_hermes_home()`` — never the literal ``~/.hermes``, which would grant
+    workspace-write on the launch profile's board to a profile-scoped worker
+    (HX001 cross-profile scope leak).
+    """
+    from hermes_constants import get_hermes_home
+    return os.path.join(spawn_env.get("HERMES_HOME", str(get_hermes_home())), "kanban")
+
+
 class CodexAppServerClient:
     """Minimal synchronous JSON-RPC 2.0 client for ``codex app-server`` over stdio.
 
@@ -128,8 +141,8 @@ class CodexAppServerClient:
         # workspace: keep the sandbox on, add the Kanban root as writable.
         if owned_task:
             kanban_db = spawn_env.get("HERMES_KANBAN_DB")
-            default_root = os.path.join(spawn_env.get("HERMES_HOME", os.path.expanduser("~/.hermes")), "kanban")
-            kanban_root = os.path.dirname(kanban_db) if kanban_db else spawn_env.get("HERMES_KANBAN_ROOT", default_root)
+            kanban_root = os.path.dirname(kanban_db) if kanban_db else spawn_env.get(
+                "HERMES_KANBAN_ROOT", _kanban_default_root(spawn_env))
             cmd += [
                 "-c", 'sandbox_mode="workspace-write"',
                 "-c", f'sandbox_workspace_write.writable_roots=["{kanban_root}"]',
