@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import pytest
+from tests.fixtures.child_env import hermes_child_env
 
 
 # The probe traces the transport client's opens with strace (Linux-only tool, Linux openat
@@ -16,9 +17,9 @@ import pytest
 @pytest.mark.parametrize('mode', ['custom', 'cross_profile', 'restart'])
 def test_owner_board_recovery(tmp_path, mode):
     repo = Path(__file__).resolve().parents[2]
-    env = {k: os.environ[k] for k in ('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED') if k in os.environ}
     # This probe creates and dispatches a task in the same process. The production
     # 300-second min-age gate must remain intact; only this isolated probe bypasses it.
+    env = hermes_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
     env.update(HOME=str(tmp_path / 'user'), HERMES_HOME=str(tmp_path / 'state'),
                PYTHONPATH=str(repo), KANBAN_RECOVERY_MODE=mode,
                HERMES_KANBAN_DISPATCH_MIN_AGE='0')

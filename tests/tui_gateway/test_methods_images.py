@@ -28,9 +28,9 @@ def test_image_to_data_url_refuses_file_scheme():
 
 
 def test_image_to_data_url_fetches_safe_url(monkeypatch):
-    monkeypatch.setattr("tools.url_safety.is_safe_url", lambda url: True)
+    monkeypatch.setattr("utils.url_safety.is_safe_url", lambda url: True)
     monkeypatch.setattr(
-        "tools.url_safety.create_ssrf_safe_client",
+        "utils.url_safety.create_ssrf_safe_client",
         lambda **kw: httpx.Client(
             transport=httpx.MockTransport(
                 lambda request: httpx.Response(
@@ -44,9 +44,9 @@ def test_image_to_data_url_fetches_safe_url(monkeypatch):
 
 
 def test_image_to_data_url_caps_remote_body(monkeypatch):
-    monkeypatch.setattr("tools.url_safety.is_safe_url", lambda url: True)
+    monkeypatch.setattr("utils.url_safety.is_safe_url", lambda url: True)
     monkeypatch.setattr(
-        "tools.url_safety.create_ssrf_safe_client",
+        "utils.url_safety.create_ssrf_safe_client",
         lambda **kw: httpx.Client(
             transport=httpx.MockTransport(
                 lambda request: httpx.Response(
@@ -79,7 +79,7 @@ class _ImageHandler(http.server.BaseHTTPRequestHandler):
 def image_server(monkeypatch):
     """Real local HTTP server — same e2e shape as tests/agent/test_save_url_image."""
     monkeypatch.setenv("HERMES_ALLOW_PRIVATE_URLS", "1")
-    from tools import url_safety
+    from utils import url_safety
     url_safety._reset_allow_private_cache()
     httpd = socketserver.TCPServer(("127.0.0.1", 0), _ImageHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()

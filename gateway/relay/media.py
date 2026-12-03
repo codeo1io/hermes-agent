@@ -28,7 +28,7 @@ from typing import Optional
 
 from gateway.platforms.event import clean_attachment_filename
 from gateway.relay.auth import make_upgrade_token
-from tools.url_safety import is_safe_url
+from utils.url_safety import is_safe_url
 from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
@@ -255,7 +255,7 @@ class RelayMediaClient:
         The bearer is presented only for re-host URLs on OUR configured connector
         host; everything else (public pass-throughs — and third-party URLs merely
         mimicking the re-host path) is fetched anonymously and vetted by the SSRF
-        guard (``tools/url_safety.py``).
+        guard (``utils/url_safety.py``).
         """
         if not url:
             return None

@@ -74,7 +74,7 @@ jobs:
   detect:
     name: Detect affected areas
     runs-on: ubuntu-24.04  # fork CI policy: public repo -> GitHub-hosted, no larger/paid labels
-    timeout-minutes: 1
+    timeout-minutes: 3
     outputs:
       python: ${{ steps.gate-lanes.outputs.python }}
       python_prod: ${{ steps.gate-lanes.outputs.python_prod }}

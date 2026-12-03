@@ -11,7 +11,7 @@ import threading
 import time
 from types import SimpleNamespace
 
-from tools.delegate_tool_dispatch import _Batch, _run_children_parallel
+from agent.subagents.batch import _Batch, _run_children_parallel
 
 
 def _wedge_batch(parent_agent, wedge: threading.Event, n_children: int = 2) -> _Batch:

@@ -43,7 +43,7 @@ from agent.copilot_acp_client import (
     _format_messages_as_prompt,
 )
 from agent.delegate_errors import DelegateTurnStalled, classify_delegate_failure
-from tools.environments.local import hermes_subprocess_env
+from terminal_backends.local import hermes_subprocess_env
 
 PI_RPC_MARKER_BASE_URL = "pi://rpc"
 _DEFAULT_TIMEOUT_SECONDS = 900.0
