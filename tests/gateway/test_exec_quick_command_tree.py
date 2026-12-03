@@ -23,7 +23,7 @@ _TREE = 'echo $$ > shell.pid; sleep 120 & echo $! > child.pid; wait'
 def _isolated_quick_command_environment(monkeypatch):
     """Process-tree tests exercise cleanup, not the operator's profile/env manifest."""
     import os
-    from tools.environments import local
+    from terminal_backends import local
     monkeypatch.setattr(local, 'build_subprocess_env',
                         lambda: {'PATH': os.environ.get('PATH', '/usr/bin:/bin')})
 
