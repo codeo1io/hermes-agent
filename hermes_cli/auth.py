@@ -2251,9 +2251,7 @@ def resolve_external_process_provider_credentials(provider_id: str, *, login: Li
         if not resolved_command:
             raise AuthError(
                 f"Could not find the pi binary '{command}'. Install pi or set HERMES_PI_BIN.",
-                provider=provider_id,
-                code="missing_pi_binary",
-            )
+                provider=provider_id, code="missing_pi_binary")
         return {
             "provider": provider_id,
             "api_key": "pi-rpc",
@@ -2261,9 +2259,7 @@ def resolve_external_process_provider_credentials(provider_id: str, *, login: Li
             "command": resolved_command,
             "args": ["--mode", "rpc", "--no-session"],
             "source": "process",
-            # v0.23.6 seam: _resolve_external_process_runtime reads this key
-            # unconditionally (login="select"); pi-rpc has no pooled logins.
-            "credential_pool": None,
+            "credential_pool": None,  # read unconditionally by _resolve_external_process_runtime
         }
 
     command, args, base_url, resolved_command, command_env_vars = _external_process_spec(pconfig)

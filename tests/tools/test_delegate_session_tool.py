@@ -1871,11 +1871,7 @@ def test_wedge_e2e_real_pi_client_durable_running_evidence(monkeypatch, tmp_path
     from a wedged one. Union v4 schema: the provider key replaces the
     observer branch's pid field."""
     from agent.pi_rpc_client import PiRPCClient as RealPiRPCClient
-
-    # The env-independent derivation contract: hosts that set the
-    # deployment-wide assist model (dev boxes, the driver lane) must still
-    # exercise the bare-parent "" path this test pins.
-    monkeypatch.delenv("HERMES_ASSIST_MODEL", raising=False)
+    monkeypatch.delenv("HERMES_ASSIST_MODEL", raising=False)  # bare-parent "" path must hold on any host
     monkeypatch.delenv("HERMES_ASSIST_PROVIDER", raising=False)
 
     script = tmp_path / "fake-pi-slow-turn"
@@ -1935,9 +1931,7 @@ def test_wedge_e2e_real_pi_client_durable_running_evidence(monkeypatch, tmp_path
     assert status["error"] is None
     assert status["native_session_id"] == "native-wedge-e2e"
     assert status["pi_model"] == ""
-
     stale["client"].close()
-
 
 def test_open_circuit_storm_burst_fails_fast_without_taking_capacity(
     monkeypatch, tmp_path
