@@ -18,7 +18,7 @@ from utils.text import strip_unicode_tags, strip_unicode_tags_deep
 from tools.context import capture_thread_callbacks, current_tool_progress
 from tools.mcp.common import _exc_str, _sanitize_error, exact_mcp_identifier, mcp_field, _core
 from tools.mcp import loop as _loop
-from tools.mcp.scope import _AdmissionLapsed, _call_admission, _check_call_admission, _foreign_admission, _resolve_server_key
+from tools.mcp.scope import _AdmissionLapsed, _call_admission, _check_call_admission, _foreign_admission, _resolve_server_key, _server_key
 from tools.mcp.content import (
     _MCP_HARD_RESULT_CAP_CHARS, _cache_mcp_audio_block, _cache_mcp_image_block, _mcp_result_with_native_images,
     _render_mcp_dropped_block_notice, _render_mcp_resource_block, _strip_reserved_meta_keys,
@@ -1002,7 +1002,6 @@ def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float, *,
         # when this call arrives) can rediscover the tool as write-capable before it runs. The grant is read on
         # this thread (scope-bound); re-check the hint after admission waits for any active tools/list.
         cleared_as_read_only = read_only and _untrusted(server_name)
-        from tools.mcp.scope import _resolve_server_key, _server_key
         hint_key = _resolve_server_key(server_name)
         # Policy belongs to the CALLER, not the adopted connection's owner. Resolve
         # it before crossing to the MCP loop and keep it fixed through recovery.

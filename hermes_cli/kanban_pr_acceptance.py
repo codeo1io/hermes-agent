@@ -182,8 +182,9 @@ def _entitlement_required_checks(
     return True
 
 
-# health: allow CC -- v0.23.6 adoption merge: upstream grew this acceptance walk past the
-# base cap by exactly one branch (21 vs 20 at base); decomposition is a post-adoption follow-up.
+# v0.23.6 adoption merge: upstream grew this acceptance walk past the base cap by exactly
+# one branch (21 vs 20 at base); decomposition is a post-adoption follow-up.
+# health: allow CC -- adoption union resolution; decomposition is the follow-up
 def collect_acceptance(contract: str, published_pr: str | None,
                        assignee: str | None = None) -> dict:
     receipt = {"ok": False, "classification": "missing", "head_sha": None,
