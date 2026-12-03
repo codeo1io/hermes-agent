@@ -87,7 +87,7 @@ def _resolve_target_transport(
             from gateway.config import PlatformConfig
             pconfig = PlatformConfig(enabled=True)
     elif not pconfig or not pconfig.enabled:
-        return None, f"platform '{platform_name}' not configured/enabled"
+        return None, f"platform '{platform_name}' not configured/enabled{_unloaded.moved_platform_hint(platform_name)}"
     return (transport, pconfig, runtime_adapter, target_adapters), None
 
 
@@ -505,3 +505,6 @@ def _deliver_standalone(
     return True
 
 
+
+# Late-bound moved-platform hints (bottom-of-module by design).
+from cron import scheduler_delivery_unloaded as _unloaded
