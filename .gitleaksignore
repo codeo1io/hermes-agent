@@ -391,3 +391,12 @@ c2d3800ef7d2a3a3ee041546ff436430539271d3:tests/gateway/test_discord_connect_user
 c6f6de65b4752958e3f30c2516c3e1b7bff7bfa4:tests/agent/test_turn_result_memory_fence.py:generic-api-key:***
 ec460b1e5ac2d2f62490e405889dfcab81f53250:tests/gateway/test_chat_egress_phone_opt_in.py:github-app-private-key:***
 efcf4e1beecef4445a24e2c59db96dca88b361ba:tests/gateway/test_stream_consumer_secret_holdback.py:github-app-private-key:***
+
+# 2026-12-03: adoption merge f0ebfea (v0.23.6, PR #599) squash re-carried upstream
+# synthetic fixtures under a new sha; same triage class as #600 (all test
+# fixtures, no real credentials).
+f0ebfea419d3facef148d1530ab0143a65b0e651:tests/agent/test_compaction_inflight_restatement_display.py:generic-api-key:***
+f0ebfea419d3facef148d1530ab0143a65b0e651:tests/agent/test_paraphrased_handoff_classification.py:generic-api-key:***
+f0ebfea419d3facef148d1530ab0143a65b0e651:tests/agent/test_skill_view_dedup_after_spill.py:generic-api-key:***
+f0ebfea419d3facef148d1530ab0143a65b0e651:tests/ci/test_macos_notary_auth_preflight.py:private-key:***
+f0ebfea419d3facef148d1530ab0143a65b0e651:tests/gateway/test_session_results.py:jwt:***
