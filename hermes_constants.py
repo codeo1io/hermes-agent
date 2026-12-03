@@ -388,7 +388,24 @@ def profile_name_for_home(path: str | Path | None) -> str | None:
         return None
     current = Path(path).expanduser()
     try:
-        default_root = get_default_hermes_root()
+        # Anchor choice (fork nested-root isolation, b24fdba): compare against the root the
+        # AMBIENT HERMES_HOME names when that value is a custom root outside the native root
+        # (a team root pinned in the shell — `HERMES_HOME=/srv/team hermes -p default` must
+        # still classify the team root itself as 'default'), but against the NATIVE root when
+        # the ambient value sits under it: the ambient HERMES_HOME is then often the very
+        # profile/sandbox being classified (pre-pin), and the fork's isolation makes
+        # get_default_hermes_root() return that path itself — self-comparison then
+        # misclassified a named profile as 'default' (v0.23.6 root-pin test).
+        env_home = os.environ.get("HERMES_HOME", "").strip()
+        env_path = _expand_hermes_home(env_home) if env_home else None
+        if env_path is not None:
+            try:
+                env_path.resolve().relative_to(_get_platform_default_hermes_home().resolve())
+                default_root = _get_platform_default_hermes_home()  # nested under native: anchor on native
+            except ValueError:
+                default_root = get_default_hermes_root()  # custom root: it names the root
+        else:
+            default_root = _get_platform_default_hermes_home()
         for candidate in (current, current.resolve(strict=False)):
             if candidate == default_root or candidate == default_root.resolve(strict=False):
                 return "default"
