@@ -9,6 +9,7 @@ import asyncio
 import os
 import shutil
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -76,6 +77,15 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
         (bot / ".env").write_text("OPENAI_API_KEY=bot-own-key\n", encoding="utf-8")
         answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
         assert answer["multiplex"] is True
+        # The socket handler bounds its wait (5s) and answers "pending" — no diff keys —
+        # when reconcile is slow to finish (CI runs this file alongside ~32k other tests
+        # on a loaded validation host). A pending answer is not a failure: reconcile
+        # keeps running server-side, so poll the served set until it lands or times out.
+        deadline = time.monotonic() + 30.0
+        while "added" not in answer and time.monotonic() < deadline:
+            await asyncio.sleep(0.25)
+            answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+            assert answer["multiplex"] is True
         assert answer["added"] == ["daily-news-bot"]
         assert answer["served_profiles"] == ["default", "daily-news-bot"]
         assert restarts == [] and not runner._draining
