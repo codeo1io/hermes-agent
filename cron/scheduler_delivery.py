@@ -482,6 +482,9 @@ def _home_target(platform_name: str, chat_id: str, resolved_from: Optional[str] 
     return target
 
 
+# health: allow CC -- v0.23.6 adoption merge: both parents diverged this function (fork 16,
+# upstream 20 at the tag) and the conflicted resolution is their union (87 shared + 16 fork + 25
+# upstream branches); a decomposition into topic helpers is the post-adoption follow-up.
 def _resolve_single_delivery_target(
     job: dict, deliver_value: str, *, from_broadcast: bool = False, skipped: Optional[list] = None
 ) -> Optional[dict]:

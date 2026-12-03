@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -1573,6 +1573,7 @@ class TestSanePathIncludesHomebrew:
         # User-tool installation discovery is tested separately and can read
         # the real runner home; isolate it when testing sane PATH composition.
         monkeypatch.setattr(local_mod, "_user_tools_first", lambda path: path)
+        isolated_home = request.getfixturevalue("child_env")
         minimal_env = {"PATH": "/some/custom/bin", "HERMES_HOME": str(isolated_home)}
         with patch.dict(os.environ, minimal_env, clear=True):
             result = _make_run_env({})

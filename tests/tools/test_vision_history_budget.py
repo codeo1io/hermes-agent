@@ -6,6 +6,7 @@ must follow ``vision.embed_target_bytes`` instead of a hardcoded 256 KB.
 from __future__ import annotations
 
 import asyncio
+import json
 import random
 
 import pytest
@@ -39,6 +40,10 @@ def _load(image, region=None):
 
 def _embed_len(result) -> int:
     return len(next(p["image_url"]["url"] for p in result["content"] if p.get("type") == "image_url"))
+
+
+def _embedded(result) -> bool:
+    return isinstance(result, dict) and result.get("_multimodal") is True
 
 
 class TestEmbedTargetBytes:

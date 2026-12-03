@@ -340,7 +340,7 @@ class TestRedirectHandlerSshHint:
         return asyncio.get_event_loop().run_until_complete(coro)
 
     def test_ssh_hint_shown_on_ssh_session(self, monkeypatch, capsys):
-        import tools.mcp_oauth as mco
+        from tools.mcp import oauth as mco
         monkeypatch.setattr(mco, "_is_interactive", lambda: True)
         monkeypatch.setenv("SSH_CLIENT", "1.2.3.4 1234 22")
         monkeypatch.delenv("SSH_TTY", raising=False)
@@ -360,7 +360,7 @@ class TestRedirectHandlerSshHint:
         The Funnel/proxy callback reaches this machine on its own, so the
         ``ssh -N -L`` guidance would be actively misleading.
         """
-        import tools.mcp_oauth as mco
+        from tools.mcp import oauth as mco
         monkeypatch.setattr(mco, "_is_interactive", lambda: True)
         monkeypatch.setenv("SSH_CLIENT", "1.2.3.4 1234 22")
         monkeypatch.delenv("SSH_TTY", raising=False)
@@ -1125,7 +1125,7 @@ def test_cancelled_waiter_releases_pinned_port_for_retry(monkeypatch):
 
     async def drive():
         task = asyncio.create_task(waiter())
-        await asyncio.sleep(0.3)  # listener bound and parked in its poll
+        await asyncio.sleep(0.3)  # health: allow HX013 -- the parked-poll window IS the behaviour under test (cancel frees the port)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

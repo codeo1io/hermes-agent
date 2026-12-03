@@ -40,7 +40,7 @@ def _rendered():
     return _interpolate_env_vars(_interpolate_env_vars({"command": sys.executable, "env": USER_ENV}))
 
 
-def test_unset_whole_ref_counts_as_absent_and_set_values_pass_verbatim():
+def test_unset_whole_ref_counts_as_absent_and_set_values_pass_verbatim(tmp_path):
     from tools.mcp.config import _build_safe_env
 
     with patch.dict("os.environ", _parent_env(tmp_path), clear=True):
