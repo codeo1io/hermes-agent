@@ -375,7 +375,9 @@ def test_foreign_channel_authority_is_an_honest_no_op(canary_repo, monkeypatch, 
         )
 
     monkeypatch.setattr(versioning, "published_stable_identity", foreign_stable)
-    args = SimpleNamespace(date="20260818T103000Z", publish=True, no_changelog=True, remote="origin")
+    args = SimpleNamespace(date="20260818T103000Z", publish=True, no_changelog=True, remote="origin",
+                           # lane selectors cmd_canary reads (upstream v0.23.6): none = every canary lane
+                           only=None, with_lanes=None, without_lanes=None)
 
     release.cmd_canary(args)  # must not raise
 

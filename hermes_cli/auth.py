@@ -2261,6 +2261,9 @@ def resolve_external_process_provider_credentials(provider_id: str, *, login: Li
             "command": resolved_command,
             "args": ["--mode", "rpc", "--no-session"],
             "source": "process",
+            # v0.23.6 seam: _resolve_external_process_runtime reads this key
+            # unconditionally (login="select"); pi-rpc has no pooled logins.
+            "credential_pool": None,
         }
 
     command, args, base_url, resolved_command, command_env_vars = _external_process_spec(pconfig)

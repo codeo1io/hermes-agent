@@ -51,7 +51,7 @@ def test_deferred_agent_build_threads_session_cwd(monkeypatch, tmp_path):
         assert ready.wait(timeout=30), "agent_ready never set after build"
     finally:
         server._sessions.pop(sid, None)
-        from tools.approval import unregister_gateway_notify
+        from approval.gate import unregister_gateway_notify
 
         unregister_gateway_notify(session["session_key"])
 

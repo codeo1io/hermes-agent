@@ -151,7 +151,7 @@ def redirect_origins():
 def _make_transport(url: str):
     """Production client construction — the same method ``_run_http`` uses,
     with the SDK import gate ``_run_http`` performs."""
-    from tools.mcp_tool import MCPServerTask, _ensure_mcp_sdk
+    from tools.mcp.client import MCPServerTask, _ensure_mcp_sdk
 
     _ensure_mcp_sdk()
     task = MCPServerTask("e2e-redirect")

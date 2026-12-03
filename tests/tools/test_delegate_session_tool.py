@@ -1872,6 +1872,12 @@ def test_wedge_e2e_real_pi_client_durable_running_evidence(monkeypatch, tmp_path
     observer branch's pid field."""
     from agent.pi_rpc_client import PiRPCClient as RealPiRPCClient
 
+    # The env-independent derivation contract: hosts that set the
+    # deployment-wide assist model (dev boxes, the driver lane) must still
+    # exercise the bare-parent "" path this test pins.
+    monkeypatch.delenv("HERMES_ASSIST_MODEL", raising=False)
+    monkeypatch.delenv("HERMES_ASSIST_PROVIDER", raising=False)
+
     script = tmp_path / "fake-pi-slow-turn"
     script.write_text(
         f"#!{sys.executable}\n"

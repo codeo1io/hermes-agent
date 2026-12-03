@@ -119,8 +119,12 @@ def test_linux_smokes_are_diagnostic_and_require_a_staged_candidate():
     smoke_wf = hermes_yaml.safe_load((ROOT / ".github/workflows/desktop-bundle-smoke.yml").read_text(encoding="utf-8-sig"))
     linux_job = smoke_wf["jobs"]["linux"]
     assert linux_job["continue-on-error"] == "${{ inputs.diagnostic == true }}"
-    assert "blacksmith-4vcpu-ubuntu-2404-arm" in linux_job["runs-on"]
-    assert "blacksmith-4vcpu-ubuntu-2404" in linux_job["runs-on"]
+    # Fork pin (v0.23.6 adoption, #508/#512 doctrine): the smoke runs on GitHub-hosted
+    # runners only — ubuntu-24.04-arm for arm64, ubuntu-24.04 otherwise (upstream's
+    # blacksmith-4vcpu-2404(-arm) labels were swept out of the workflow; this test
+    # asserted the pre-sweep labels and failed on the adopted tree).
+    assert "ubuntu-24.04-arm" in linux_job["runs-on"]
+    assert "ubuntu-24.04" in linux_job["runs-on"]
 
     for target, smoke_name in smokes.items():
         build_name = builds[target]

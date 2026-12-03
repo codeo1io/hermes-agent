@@ -169,10 +169,11 @@ def test_ci_shape_supplies_head_commit_provenance(tmp_path, monkeypatch):
     monkeypatch.chdir(repo)  # cli.main resolves the repo from the cwd
 
     class _StubMeasurer:
-        def __init__(self, repo_, ruff, known_env=None): pass
+        def __init__(self, repo_, ruff, known_env=None, first_party=None): pass
         def measure(self, rev, paths): return {}
+        def measure_base(self, rev, paths): return {}
 
-    change = __import__("types").SimpleNamespace(new="pkg/upstream_only.py", old=None)
+    change = __import__("types").SimpleNamespace(new="pkg/upstream_only.py", old=None, status="A")
     seen: dict[str, str | None] = {}
     monkeypatch.setattr(cli, "Measurer", _StubMeasurer)
     monkeypatch.setattr(cli, "resolve_ruff", lambda repo_: [])
