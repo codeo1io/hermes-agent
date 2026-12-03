@@ -31,7 +31,16 @@ _CONTENTION_CODES = (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 def _is_contention(exc: sqlite3.OperationalError) -> bool:
-    return (getattr(exc, "sqlite_errorcode", 0) & 0xFF) in _CONTENTION_CODES
+    # Fork merge 2026-12-03: upstream's errorcode-only check rejects exceptions
+    # constructed without a sqlite_errorcode attribute (the fork's item-57 tests
+    # and any error relayed through a layer that rebuilds the exception). Keep
+    # the code check primary, accept the locked-message form the fork's
+    # scheduler._is_sqlite_busy_error historically matched (bounded unwrap of
+    # raise-from chains handled by the caller's except clause).
+    if (getattr(exc, "sqlite_errorcode", 0) or 0) & 0xFF in _CONTENTION_CODES:
+        return True
+    message = str(exc).lower()
+    return "database is locked" in message or "database table is locked" in message
 
 
 def adopt_with_retry(execution_id: str):

@@ -341,7 +341,7 @@ def _gateway_job(tmp_path, monkeypatch, scheduler):
         lambda execution_id: {"id": execution_id, "handoff_pending": 1},
     )
     monkeypatch.setattr(
-        "tools.process_registry.restart_safe_gateway_child_argv",
+        "gateway.systemd_scope.restart_safe_gateway_child_argv",
         lambda command, **_kw: type(
             "D", (), {"mode": "scoped", "argv": list(command)}
         )(),

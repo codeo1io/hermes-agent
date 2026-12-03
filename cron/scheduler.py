@@ -3766,11 +3766,37 @@ def _launch_external_cron_worker(job: dict, *, _handoff_attempt: int = 0) -> boo
     with _running_lock:
         _restart_safe_waiter_job_ids.add(_inflight_key(job_id))
 
+    def _worker_exited_before_ack(process, returncode: int) -> str:
+        """Classify a pre-ack worker exit against the durable ledger.
+
+        Returns ``"terminal"`` (the worker recorded an outcome — trust it),
+        ``"never_adopted"`` (row still claimed with no started_at — a retry
+        cannot duplicate side effects), or ``"uncertain"`` (adoption state
+        advanced but no terminal row — never retry). Fork item-57 contract,
+        ported across the v0.23.6 adoption.
+        """
+        try:
+            row = get_execution(execution_id)
+        except Exception:
+            logger.exception(
+                "Cron external worker pre-ack exit for %s: ledger unreadable",
+                execution_id,
+            )
+            return "uncertain"
+        if row is None:
+            return "uncertain"
+        if row.get("status") in _TERMINAL_STATES:
+            return "terminal"
+        if row.get("status") == "claimed" and not row.get("started_at"):
+            return "never_adopted"
+        return "uncertain"
+
     # Same window the dead-owner recovery ledger grants a pending handoff: a cold
     # worker start (imports + secret hydration) measures ~10-12s in the field, and
     # a dispatch deadline shorter than the adoption grace made the two guards
     # around one handoff disagree.
     deadline = time.monotonic() + HANDOFF_ADOPTION_GRACE_SECONDS
+    attempt = _handoff_attempt
     while time.monotonic() < deadline:
         if ack_path.exists():
             try:
@@ -3827,6 +3853,37 @@ def _launch_external_cron_worker(job: dict, *, _handoff_attempt: int = 0) -> boo
             )
         returncode = process.poll()
         if returncode is not None and not ack_path.exists():  # acked, then exited: read the ack
+            disposition = _worker_exited_before_ack(process, returncode)
+            if disposition == "never_adopted" and attempt == 0:
+                # Pre-adoption death under load (busy ledger at adopt time):
+                # the ledger proves no side effect ran. Retry the SAME tick on
+                # the SAME execution row instead of dropping it — the field
+                # failures clustered exactly when the box was busiest, and the
+                # job's next schedule slot was a full monitoring gap.
+                attempt += 1
+                logger.warning(
+                    "Cron external worker for job '%s' exited before adoption "
+                    "(exit %d); retrying handoff once on the same tick",
+                    job_id, returncode,
+                )
+                with _running_lock:
+                    _restart_safe_waiter_job_ids.discard(_inflight_key(job_id))
+                payload_path.unlink(missing_ok=True)
+                ack_path.unlink(missing_ok=True)
+                return _launch_external_cron_worker(job, _handoff_attempt=attempt)
+            if disposition == "terminal":
+                # The worker's outcome is durable; its ack merely lost the
+                # race (exit-0 family).  Never book a failure over it.
+                with _running_lock:
+                    _restart_safe_waiter_job_ids.discard(_inflight_key(job_id))
+                payload_path.unlink(missing_ok=True)
+                stderr_path.unlink(missing_ok=True)
+                logger.info(
+                    "Cron external worker for job '%s' exited (exit %d) with a "
+                    "durable terminal outcome; trusting the ledger",
+                    job_id, returncode,
+                )
+                return True
             with _running_lock:
                 _restart_safe_waiter_job_ids.discard(_inflight_key(job_id))
             payload_path.unlink(missing_ok=True)
@@ -3926,7 +3983,19 @@ def _run_external_worker_payload(payload_path: Path, ack_path: Path) -> bool:
         GatewayStartupMixin._register_config_hooks(
             "Cron external worker: config hook registration failed", level=logging.WARNING)
         with use_cron_store(profile_home):
-            if adopt_with_retry(execution_id) is None:
+            try:
+                adopted = adopt_with_retry(execution_id)
+            except Exception:
+                # The gateway spawns this worker with stdout/stderr on DEVNULL;
+                # without this catch an adopt-time transient (busy ledger) died
+                # unlogged and the tick was silently lost. Exit 1 WITH evidence.
+                logger.exception(
+                    "Cron external worker could not adopt execution %s "
+                    "(ledger unavailable?)",
+                    execution_id,
+                )
+                return False
+            if adopted is None:
                 logger.error(
                     "Cron external worker refused execution %s: durable ownership "
                     "could not be established",
