@@ -9,6 +9,7 @@ import asyncio
 import os
 import shutil
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -76,6 +77,19 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
         (bot / ".env").write_text("OPENAI_API_KEY=bot-own-key\n", encoding="utf-8")
         answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
         assert answer["multiplex"] is True
+        # The socket handler bounds its wait (5s) and answers "pending" — no diff
+        # keys — when reconcile is slow to finish, and a completed answer can
+        # still carry "added": [] when this cycle's own-gateway probe timed out
+        # under load and the profile was skipped (both shapes seen on the loaded
+        # validation host running ~32k tests beside this file). Neither is a
+        # failure state: reconcile keeps running server-side and a
+        # control-socket rescan retries parked/probe-skipped profiles each
+        # cycle, so poll until the diff lands or the bounded deadline hits.
+        deadline = time.monotonic() + 30.0
+        while answer.get("added") != ["daily-news-bot"] and time.monotonic() < deadline:
+            await asyncio.sleep(0.25)
+            answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+            assert answer["multiplex"] is True
         assert answer["added"] == ["daily-news-bot"]
         assert answer["served_profiles"] == ["default", "daily-news-bot"]
         assert restarts == [] and not runner._draining
