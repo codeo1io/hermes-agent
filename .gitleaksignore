@@ -471,3 +471,10 @@ f0ebfea419d3facef148d1530ab0143a65b0e651:tests/agent/test_skill_view_dedup_after
 f0ebfea419d3facef148d1530ab0143a65b0e651:tests/ci/test_macos_notary_auth_preflight.py:private-key:129
 f0ebfea419d3facef148d1530ab0143a65b0e651:tests/gateway/test_session_results.py:jwt:7
 f155f945c93ff7398f365be2f65295ebf461910c:tests/agent/test_aux_runtime_follows_credential_swap.py:generic-api-key:77
+
+# 2026-12-03 (late): dispatch rescan 47227410341 on ea3ccdda found exactly 1 remaining
+# full-history finding: the Nov-11-era redaction-test PEM fixture blob at
+# 99507568f484d56aff3297fcad137bca02a9a864:tests/agent/test_redact.py:1765 (base64 of a
+# dummy PEM private-key body — synthetic, same class as the 2026-11-11 triage).
+# Its existing ':***' row was inert; pin the numeric form.
+99507568f484d56aff3297fcad137bca02a9a864:tests/agent/test_redact.py:github-app-private-key:1765
