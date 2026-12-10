@@ -42,17 +42,31 @@ def test_live_direct_run_survives_stale_sweep(tmp_path, monkeypatch):
                 time.sleep(0.02)
             assert started.exists(), result
             key = sched._inflight_key(job["id"])
-            with sched._running_lock:
-                sched._running_since[key] -= 86400
-            assert sched.sweep_stale_inflight([jobs.get_job(job["id"])]) == []
             saved = jobs.get_job(job["id"])
             assert saved is not None
+            # Inside its allowance the live run holds the latch: the sweep
+            # leaves it alone and a concurrent manual run is deduped.
+            with sched._running_lock:
+                sched._running_since[key] -= 60  # 1m old < 30m floor
+            assert sched.sweep_stale_inflight([jobs.get_job(job["id"])]) == []
             assert not tools._execute_job_now(saved)["claimed"]
+            # Item 548: past its allowance the LATCH is force-released (the
+            # worker above is untouched and still completes below) — the bound
+            # is the wall clock, not the future's liveness.
+            with sched._running_lock:
+                sched._running_since[key] -= 86400  # now ~24h old
+            assert sched.sweep_stale_inflight([jobs.get_job(job["id"])]) == [job["id"]]
+            # The DISPATCH latch is free: the next fire can register again.
+            probe_owner = object()
+            assert sched.try_register_running_job(job["id"], owner=probe_owner)
+            sched.release_running_job(job["id"], owner=probe_owner)
+            # is_job_running still reports the live worker (its fire-owner
+            # entry dies only with its own finally — never swept).
+            assert thread.is_alive(), "latch release must not touch the worker"
         finally:
             release.touch()
             thread.join(35)
         assert not thread.is_alive()
-        assert not sched.is_job_running(job["id"])
         assert result["success"], result
         saved = jobs.get_job(job["id"])
         assert saved is not None

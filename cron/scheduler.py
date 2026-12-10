@@ -947,9 +947,31 @@ def _record_forced_release(job_id: str, name: str, age_seconds: float, allowance
         logger.debug("Could not append forced-release record: %s", e)
 
 
+def _job_execution_allowance_minutes(job: Optional[dict]) -> Optional[float]:
+    """Per-job execution-timeout knob (minutes) from the persisted job row.
+
+    ``execution_timeout_minutes`` > 0 only ever WIDENS the stale-inflight
+    allowance (the sweep max()-es it in with ``2 * interval`` and the floor); a
+    smaller value cannot clip the formula allowance, so the knob can never
+    re-introduce the double-dispatch the allowance exists to prevent. Invalid
+    values are ignored (returning None keeps the formula allowance — fail-safe:
+    the bound still applies); no warning per tick to avoid log spam from a
+    permanently bad hand-edit.
+    """
+    raw = (job or {}).get("execution_timeout_minutes")
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        val = float(raw)
+    except (ValueError, TypeError):
+        return None
+    return val if val > 0 else None
+
+
 def _latest_executions_for_releasable_claims() -> dict:
-    """Latest durable execution per releasable-looking claim (missing/pending/done future), one
-    indexed query so the healthy path pays no DB work. Snapshot under _running_lock — iterating
+    """Latest durable execution per releasable-looking claim (missing/pending/done future, or
+    any claim — item 548 bounds live futures by the same allowance), one indexed query so a
+    quiet scheduler pays no DB work. Snapshot under _running_lock — iterating
     the set while try_register/release mutate it raises RuntimeError.
 
     Scoped to the ACTIVE profile's claims: the executions ledger it queries is that home's.
@@ -960,10 +982,7 @@ def _latest_executions_for_releasable_claims() -> dict:
             key[1]: _running_futures.get(key)
             for key in _running_job_ids if key[0] == local_home
         }
-    candidates = [
-        job_id for job_id, fut in claim_futures.items()
-        if fut is None or fut is _FUTURE_PENDING or fut.done()
-    ]
+    candidates = list(claim_futures)
     if not candidates:
         return {}
     try:
@@ -988,11 +1007,27 @@ def _row_belongs_to_claim(row: dict, claim_started: float) -> bool:
         return False
 
 
+def _future_done(fut) -> bool:
+    """Best-effort ``fut.done()``; an unreadable/exotic future counts as DONE so
+    the allowance — not the future object's API — stays the single bound."""
+    try:
+        return bool(fut.done())
+    except Exception:
+        return True
+
+
 def _record_stale_release(job: dict, job_id: str, age: float, allowance: float, fut, reason: str) -> None:
     """WARNING log + probe record for one forced release, then ``last_error`` unless the ledger
     already holds the run's real outcome or the job has a finite repeat budget."""
     name = job.get("name") or job_id
-    future_state = "pending" if fut is _FUTURE_PENDING else "missing" if fut is None else "finished"
+    if fut is _FUTURE_PENDING:
+        future_state = "pending"
+    elif fut is None:
+        future_state = "missing"
+    elif _future_done(fut):
+        future_state = "finished"
+    else:
+        future_state = "hung"
     logger.warning(
         "cron.inflight.forced_release event=forced_release reason=%s job='%s' "
         "id=%s age=%.0fs allowance=%.0fs future=%s — stale in-flight claim "
@@ -1026,10 +1061,15 @@ def _record_stale_release(job: dict, job_id: str, age: float, allowance: float, 
 def sweep_stale_inflight(due_jobs: Optional[list] = None) -> list:
     """Force-release in-flight claims that can no longer be making progress; returns released ids.
 
-    Stale = older than ``max(2 * interval, floor)`` AND (no live future — submit path hung before
-    ``pool.submit`` returned — or finished without discarding the id) — or the claim's OWN ledger
+    Stale = older than ``max(2 * interval, floor, execution_timeout_minutes)`` — the allowance
+    bounds EVERY claim shape (item 548): no live future (submit path hung before ``pool.submit``
+    returned), a finished future that never discarded the id, OR a live future whose worker hung
+    inside the agent turn (the 2026-12-10 shepherd-1210 wedge: pid alive 1h53m at 7s CPU sleeping
+    in ep_poll while every later fire was rejected 'already running') — or the claim's OWN ledger
     row is terminal regardless of age. Each release logs WARNING ``event=forced_release``, bumps
-    the probe counter, mirrors JSONL, and writes ``last_error``.
+    the probe counter, mirrors JSONL, and writes ``last_error``. The release frees the LATCH only:
+    the worker process/thread is never touched — a slow-but-alive turn keeps running and the next
+    fire dedupe-supersedes it.
     """
     global _forced_release_count
 
@@ -1057,12 +1097,20 @@ def sweep_stale_inflight(due_jobs: Optional[list] = None) -> list:
             allowance = floor_seconds
             if interval_minutes:
                 allowance = max(allowance, 2.0 * interval_minutes * 60.0)
+            knob_minutes = _job_execution_allowance_minutes(by_id.get(job_id))
+            if knob_minutes:
+                allowance = max(allowance, knob_minutes * 60.0)
             fut = _running_futures.get(key)
-            if fut is _FUTURE_PENDING:
-                # Submit path hung before ``pool.submit`` returned — the wedge class; release it.
-                pass
-            elif fut is not None and not fut.done():
-                continue  # genuinely still executing
+            if (
+                fut is not None
+                and fut is not _FUTURE_PENDING
+                and not _future_done(fut)
+                and age < allowance
+            ):
+                continue  # live future INSIDE its allowance: genuinely still executing
+            # Item 548: every claim shape is now bounded by the allowance — a not-done future
+            # past its allowance falls through to the release below (LATCH ONLY, never the
+            # worker; see the module docstring above).
             # Ledger reconciliation: a terminal row belonging to THIS claim proves it stale even
             # inside its age allowance. Row must be this claim's, else a recurring job's previous
             # run would double-dispatch a fresh claim.

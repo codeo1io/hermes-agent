@@ -37,6 +37,7 @@ Design notes
   ``_running_job_ids`` with no future ever installed.
 """
 
+import concurrent.futures
 import time
 from datetime import datetime, timezone, UTC
 from unittest.mock import patch
@@ -241,26 +242,128 @@ class TestStaleInflightSweep:
             assert sched.sweep_stale_inflight([job]) == []
         assert job["id"] in sched.get_running_job_ids()
 
-    def test_live_future_is_never_released(self, tmp_path):
-        """A claim with a genuinely executing future is left alone even when
-        old — the sweep must not double-dispatch healthy long-running jobs."""
-        import concurrent.futures
-
+    def test_live_future_is_never_released_before_its_allowance(self, tmp_path):
+        """A claim with a genuinely executing future is left alone while it is
+        still inside its execution allowance — the sweep must not double-
+        dispatch healthy long-running jobs. (Past the allowance with a
+        still-live future is item 548's bound — covered by
+        ``test_live_future_past_allowance_is_released_latch_only``.)"""
         job = _job()
         fut: concurrent.futures.Future = concurrent.futures.Future()
-        sched._running_job_ids.add(sched._inflight_key(job["id"], tmp_path))
-        sched._running_since[sched._inflight_key(job["id"], tmp_path)] = time.time() - 10 * 60 * 60
-        sched._running_futures[sched._inflight_key(job["id"], tmp_path)] = fut
+        key = sched._inflight_key(job["id"], tmp_path)
+        sched._running_job_ids.add(key)
+        sched._running_since[key] = time.time() - 60
+        sched._running_futures[key] = fut
 
         with patch.object(sched, "_get_hermes_home", return_value=tmp_path):
             assert sched.sweep_stale_inflight([job]) == []
         assert job["id"] in sched.get_running_job_ids()
-        fut.set_result(True)
 
-        # Once the future is done but the id somehow survived, it IS stale.
+        # Once the future is done AND the claim is past its allowance, it IS
+        # stale: age is set past max(2 * 60m interval, 30m floor) = 2h.
+        sched._running_since[key] = time.time() - 10 * 60 * 60
+        fut.set_result(True)
         with patch.object(sched, "mark_job_run"), \
              patch.object(sched, "_get_hermes_home", return_value=tmp_path):
             assert sched.sweep_stale_inflight([job]) == [job["id"]]
+
+    def test_live_future_past_allowance_is_released_latch_only(self, tmp_path):
+        """RED-first (item 548): a claim whose future exists but NEVER COMPLETES
+        (worker hung inside the agent turn, e.g. the 2026-12-10 shepherd-1210
+        wedge: pid alive 1h53m at 7s CPU sleeping in ep_poll) used to be exempt
+        from the age allowance forever — ``sweep_stale_inflight`` skipped it via
+        ``not fut.done()`` and every later fire was rejected with 'already
+        running'. The allowance must bound not-done futures too: the LATCH is
+        force-released (the next fire dedupe-supersedes) while the worker
+        thread is untouched and keeps running."""
+        import threading
+
+        job = _job()
+        fut: concurrent.futures.Future = concurrent.futures.Future()
+        worker_started = threading.Event()
+        worker_may_finish = threading.Event()
+        worker_finished = threading.Event()
+
+        def _hung_worker():
+            worker_started.set()
+            worker_may_finish.wait(30)
+            worker_finished.set()
+
+        sched._running_job_ids.add(sched._inflight_key(job["id"], tmp_path))
+        sched._running_since[sched._inflight_key(job["id"], tmp_path)] = time.time() - 6 * 60 * 60  # 6h old
+        sched._running_futures[sched._inflight_key(job["id"], tmp_path)] = fut
+
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run") as mark:
+            assert sched.sweep_stale_inflight([job]) == [job["id"]]
+
+        # LATCH released: the next fire can register a new claim…
+        assert job["id"] not in sched.get_running_job_ids()
+        # …with the usual forced-release receipt shape.
+        assert mark.call_count == 1
+        assert sched.get_inflight_guard_stats()["forced_releases"] == 1
+        # WORKER THREAD UNTOUCHED: the real future never completes; nothing
+        # cancelled or resolved it out from under the hung worker.
+        assert not fut.done()
+        # The real worker keeps running past the latch release (slow-model
+        # safety: the release lets the next fire supersede, it never kills).
+        t = threading.Thread(target=_hung_worker, daemon=True)
+        t.start()
+        assert worker_started.wait(5)
+        worker_may_finish.set()
+        t.join(5)
+        assert worker_finished.is_set()
+        assert not fut.done()
+
+    def test_execution_timeout_knob_extends_allowance(self, tmp_path):
+        """A per-job ``execution_timeout_minutes`` knob widens the not-done
+        bound: a 2h-old claim on a job that declares a 4h execution timeout is
+        healthy (4h >= the 30m floor), while the same claim without the knob is
+        past the 30m floor and released."""
+        job = _job(job_id="knobbed", minutes=1)
+        job["execution_timeout_minutes"] = 240
+        key = sched._inflight_key(job["id"], tmp_path)
+        sched._running_job_ids.add(key)
+        sched._running_since[key] = time.time() - 2 * 60 * 60
+        sched._running_futures[key] = sched._FUTURE_PENDING
+
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run"):
+            assert sched.sweep_stale_inflight([job]) == []
+        assert job["id"] in sched.get_running_job_ids()
+
+        # Without the knob the same 2h claim is past the 30m floor: released.
+        del job["execution_timeout_minutes"]
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run") as mark:
+            assert sched.sweep_stale_inflight([job]) == [job["id"]]
+        assert job["id"] not in sched.get_running_job_ids()
+        assert mark.call_count == 1
+
+    def test_execution_timeout_knob_cannot_narrow_below_the_formula(self, tmp_path):
+        """The knob only WIDENS the allowance: max(2*interval, floor, knob) —
+        a 5m knob on a 60m-interval job cannot clip the 2h allowance: a 90m-old
+        run stays protected from double-dispatch (it would be released if the
+        knob narrowed the bound to 5m), and the formula still binds at 3h."""
+        job = _job(job_id="tiny-knob", minutes=60)
+        job["execution_timeout_minutes"] = 5
+        key = sched._inflight_key(job["id"], tmp_path)
+        sched._running_job_ids.add(key)
+        sched._running_since[key] = time.time() - 90 * 60  # 90m < 2h formula, > 5m knob
+        sched._running_futures[key] = concurrent.futures.Future()
+
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run"):
+            assert sched.sweep_stale_inflight([job]) == []
+        assert job["id"] in sched.get_running_job_ids()
+
+        # The formula allowance still binds past 2h even with the knob present.
+        sched._running_since[key] = time.time() - 3 * 60 * 60
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run") as mark:
+            assert sched.sweep_stale_inflight([job]) == [job["id"]]
+        assert job["id"] not in sched.get_running_job_ids()
+        assert mark.call_count == 1
 
     def test_pending_sentinel_released_when_submit_hung(self, tmp_path):
         """A claim whose submit path hung stays _FUTURE_PENDING past its
@@ -338,6 +441,84 @@ class TestWedgedJobRefiresWithoutRestart:
         assert n == 1, "wedged job must fire again without a gateway restart"
         assert job["id"] not in sched.get_running_job_ids()
         assert sched.get_inflight_guard_stats()["forced_releases"] == 1
+
+
+class TestExecutionTimeoutLatchBound:
+    """Item 548: the not-done-future exemption made the latch unbounded for
+    hung WORKERS (as opposed to hung SUBMITS)."""
+
+    def test_hung_worker_in_process_job_releases_latch_and_tick_refires(self, tmp_path):
+        """End-to-end wedge symptom (shepherd-1210, 2026-12-10): the worker hung
+        inside ``process_job`` — its future exists but never completes — so
+        every subsequent fire was rejected 'already running' for ~2h until a
+        manual cancel. The tick must force-release the latch past the
+        allowance and dispatch the job again on the same tick, without
+        touching the hung worker."""
+        import threading
+
+        job = dict(_job(), enabled=True, next_run_at="2020-01-01T00:00:00",
+                   deliver="local")
+        fut: concurrent.futures.Future = concurrent.futures.Future()  # never completes
+        key = sched._inflight_key(job["id"], tmp_path)
+        sched._running_job_ids.add(key)
+        sched._running_since[key] = time.time() - 6 * 60 * 60
+        sched._running_futures[key] = fut
+
+        release_seen = threading.Event()
+        real_release = sched.release_running_job
+
+        def _spy_release(job_id, home=None, *, owner=None):
+            release_seen.set()
+            return real_release(job_id, home=home, owner=owner)
+
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "get_due_jobs", return_value=[job]), \
+             patch("cron.jobs.load_jobs", return_value=[job]), \
+             patch.object(sched, "advance_next_runs"), \
+             patch.object(sched, "mark_job_run") as mark, \
+             patch.object(sched, "create_execution", return_value={"id": "exec-1"}), \
+             patch.object(sched, "finish_execution"), \
+             patch.object(sched, "run_one_job", return_value=True), \
+             patch.object(sched, "release_running_job", side_effect=_spy_release):
+            n = sched.tick(verbose=False)
+
+        assert n == 1, "wedged job must fire again without a gateway restart"
+        assert job["id"] not in sched.get_running_job_ids()
+        assert sched.get_inflight_guard_stats()["forced_releases"] == 1
+        assert mark.call_count == 1
+        assert release_seen.is_set()
+        assert not fut.done()
+
+    def test_young_hung_worker_is_not_released(self, tmp_path):
+        """A claim with a live future still inside its allowance is protected
+        from double-dispatch even though its future is not done."""
+        job = _job(job_id="young-worker", minutes=60)
+        key = sched._inflight_key(job["id"], tmp_path)
+        sched._running_job_ids.add(key)
+        sched._running_since[key] = time.time() - 10 * 60  # 10m < 30m floor
+        sched._running_futures[key] = concurrent.futures.Future()
+
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run") as mark:
+            assert sched.sweep_stale_inflight([job]) == []
+        assert job["id"] in sched.get_running_job_ids()
+        mark.assert_not_called()
+
+    def test_healthy_long_run_inside_allowance_is_untouched(self, tmp_path):
+        """A healthy long run (future not done, age inside max(2*interval,
+        floor, knob)) is never released — the bound must not clip genuinely
+        slow jobs."""
+        job = _job(job_id="slow-healthy", minutes=360)  # allowance 12h
+        key = sched._inflight_key(job["id"], tmp_path)
+        sched._running_job_ids.add(key)
+        sched._running_since[key] = time.time() - 11 * 60 * 60  # 11h < 12h
+        sched._running_futures[key] = concurrent.futures.Future()
+
+        with patch.object(sched, "_get_hermes_home", return_value=tmp_path), \
+             patch.object(sched, "mark_job_run") as mark:
+            assert sched.sweep_stale_inflight([job]) == []
+        assert job["id"] in sched.get_running_job_ids()
+        mark.assert_not_called()
 
 
 class TestLedgerTerminalReconciliation:
