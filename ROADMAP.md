@@ -16,8 +16,8 @@
 
 ### Add test coverage for 20 untested module(s)
 - id: `rm-002` | track: security | priority: 100.0 | status: candidate
-- signals: reliability.no_tests:acp_adapter/__main__.py, reliability.no_tests:acp_adapter/elicitation.py, reliability.no_tests:acp_adapter/gateway_reply.py, reliability.no_tests:agent/agent_init_fallback.py, reliability.no_tests:agent/agent_init_ollama.py (+15 more)
-- acceptance: Every module in `['acp_adapter/__main__.py', 'acp_adapter/elicitation.py', 'acp_adapter/gateway_reply.py', 'agent/agent_init_fallback.py', 'agent/agent_init_ollama.py', 'agent/agent_init_params.py', 'agent/agent_init_session.py', 'agent/api_request_hooks.py', 'agent/auxiliary_async_rebuild.py', 'agent/auxiliary_call_outcome.py', 'agent/auxiliary_codex_response.py', 'agent/auxiliary_custom_credentials.py', 'agent/auxiliary_fallback_recovery.py', 'agent/auxiliary_health.py', 'agent/auxiliary_local_runtime.py', 'agent/auxiliary_openai_url.py', 'agent/auxiliary_plugin_oauth.py', 'agent/auxiliary_profile_gates.py', 'agent/auxiliary_rate_limit_backoff.py', 'agent/bedrock_service_tiers.py']` has a corresponding test file with at least one passing test
+- signals: reliability.no_tests:acp_adapter/__main__.py, reliability.no_tests:acp_adapter/elicitation.py, reliability.no_tests:acp_adapter/gateway_reply.py, reliability.no_tests:agent/agent_init_ollama.py, reliability.no_tests:agent/agent_init_params.py (+15 more)
+- acceptance: Every module in `['acp_adapter/__main__.py', 'acp_adapter/elicitation.py', 'acp_adapter/gateway_reply.py', 'agent/agent_init_ollama.py', 'agent/agent_init_params.py', 'agent/agent_init_plugin_deps.py', 'agent/agent_init_session.py', 'agent/agent_runtime_credentials.py', 'agent/api_request_hooks.py', 'agent/auxiliary_async_rebuild.py', 'agent/auxiliary_call_outcome.py', 'agent/auxiliary_codex_response.py', 'agent/auxiliary_custom_credentials.py', 'agent/auxiliary_fallback_recovery.py', 'agent/auxiliary_health.py', 'agent/auxiliary_local_runtime.py', 'agent/auxiliary_openai_url.py', 'agent/auxiliary_plugin_oauth.py', 'agent/auxiliary_profile_gates.py', 'agent/auxiliary_rate_limit_backoff.py']` has a corresponding test file with at least one passing test
 - evidence: full suite green (python -m pytest -q) at HEAD; conductor validation digest validation:v1:<sha> recorded in the shipping PR
 
 ### Restore main's required CI checks to green
@@ -37,7 +37,7 @@
 
 ### Refactor 20 high-complexity function(s)
 - id: `rm-001` | track: reliability | priority: 90.0 | status: candidate
-- signals: reliability.complexity_hot:apps/desktop/electron/main.ts::L1389, reliability.complexity_hot:apps/desktop/electron/main.ts::L1389, reliability.complexity_hot:apps/desktop/electron/main.ts::L1442, reliability.complexity_hot:apps/desktop/electron/main.ts::L1456, reliability.complexity_hot:apps/desktop/electron/main.ts::L1478 (+15 more)
+- signals: reliability.complexity_hot:apps/desktop/electron/main.ts::L1400, reliability.complexity_hot:apps/desktop/electron/main.ts::L1400, reliability.complexity_hot:apps/desktop/electron/main.ts::L1453, reliability.complexity_hot:apps/desktop/electron/main.ts::L1467, reliability.complexity_hot:apps/desktop/electron/main.ts::L1489 (+15 more)
 - acceptance: Each flagged function is decomposed below the branch threshold with behavior locked by characterization tests
 - evidence: ast-based branch-count check passes at HEAD (full suite green; conductor validation digest validation:v1:<sha> recorded in the shipping PR)
 
