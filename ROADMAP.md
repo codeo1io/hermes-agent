@@ -9,7 +9,6 @@
 ## Fleet context
 
 - upstreams (this repo builds on): .github, agent
-- dependents (changes here affect): (host), agent, dashboard, hermes-stewardship-dashboard, jarvis, maestro, magic-hermes, vm-repin-e328563f-20261127
 - graph: evidence-derived (imports/refs/deploy surfaces); advisory
 
 ## Open items
